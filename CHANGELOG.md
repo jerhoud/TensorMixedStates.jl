@@ -12,6 +12,8 @@ the reference article.
 
 ### Added
 
+- `GaussianState`, experimental: free fermions and qubits held exactly as fermionic Gaussian states, pure, trajectories or mixed, at hundreds of sites, by `GaussianState{R}(system, states)` or `SimData(backend = GaussianState)`.
+- `Backend(T; options...)`, experimental: a backend with the options of its constructor, as `Backend(GaussianState; axes = :X)` or `Backend(ExactState; max_dense = 4096)`, for `SimData`, `CreateState`, `ConvertState` and `LoadState`.
 - `skew(c)`, a column of the averages of a simulation with samples: the skewness of the mean `c`.
 - The line `runTMS` writes at the end of a simulation with samples counts the averages to check and names the worst: skewed beyond 0.3, with the times they fall at, weights carried by fewer than 30 effective samples and half of them, not finite.
 
