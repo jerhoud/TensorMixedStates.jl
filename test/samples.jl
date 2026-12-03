@@ -791,10 +791,11 @@ end
     # another process, after five minutes without refresh, made two merges write averages over each other
     TMS = TensorMixedStates
     mktempdir() do dir
-        # taken as another process takes a stale lock, removed and made anew; mkpidlock then leaves it on close
+        # taken as another process takes a stale lock, moved away as mkpidlock does on Windows and made anew;
+        # mkpidlock then leaves it on close
         @test_logs (:warn, r"failed to remove pidfile") match_mode = :any TMS.with_lock(dir) do
             TMS.held_lock!(dir)
-            rm(joinpath(dir, "lock"))
+            mv(joinpath(dir, "lock"), joinpath(dir, "taken"))
             write(joinpath(dir, "lock"), "1 elsewhere")
             @test_throws TMS.LockLost TMS.held_lock!(dir)
         end

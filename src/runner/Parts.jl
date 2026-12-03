@@ -42,7 +42,7 @@ showerror(io::IO, e::LockLost) =
     print(io, "the lock of $(e.dir) was taken by another process during a merge: nothing was written, the other " *
               "process merges the samples")
 
-# the lock of the directory `dir` still held by this process, its file `pid host` touched so that it is not taken
+# the lock of the directory `dir` still held by this process, its file `pid host` refreshed so that it is not taken
 # as stale: the timer of mkpidlock that refreshes it waits for a pause that a long merge does not make, and a lock
 # untouched for five minutes is taken from a live process
 function held_lock!(dir::String)
@@ -51,14 +51,9 @@ function held_lock!(dir::String)
     if owner != "$(getpid()) $(gethostname())"
         throw(LockLost(dir))
     end
-    # by a descriptor opened for reading, as mkpidlock touches it: the file is read only, which touch(path), opening
-    # it for writing, is refused
-    f = Base.Filesystem.open(path, Base.Filesystem.JL_O_RDONLY)
-    try
-        touch(f)
-    finally
-        close(f)
-    end
+    # the pause: touched here rather than by the descriptor mkpidlock holds, the file, read only, needs rights that
+    # depend on the system
+    yield()
     return nothing
 end
 
