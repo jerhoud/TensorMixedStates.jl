@@ -389,3 +389,17 @@ end
         @test [ last(first(r)) for r in TMS.data_rows(o2, "r") ] == [1, 2, 4]
     end
 end
+
+@testset "Averaged rows of many columns" begin
+    # the checks and the averages of a row linear in its columns: all the pairs of a large system make tens of
+    # thousands of them (a quadratic check took seconds a row at L = 64); a column twice still refused
+    d = TMS.Averaged(TMS.TextFile("x.dat", "%.13g"))
+    plain = Pair{String, Any}["c$i" => Float64(i) for i in 1:20000]
+    cells = Pair{String, Any}[ plain ; "log_weight" => 0.0 ]
+    TMS.check_averaged(d, plain, 1, 1)
+    @test (@elapsed TMS.check_averaged(d, plain, 1, 1)) < 0.5
+    @test_throws "would be named c7" TMS.check_averaged(d, [plain; "c7" => 2.0], 1, 1)
+    s = TMS.added(TMS.added(TMS.RowSum(0.0, cells), cells, 0.0, (1, 1, 1), d), cells, 0.0, (1, 1, 1), d)
+    TMS.averaged_cells(s)
+    @test (@elapsed TMS.averaged_cells(s)) < 0.5
+end

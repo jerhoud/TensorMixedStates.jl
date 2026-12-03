@@ -769,15 +769,18 @@ function added(s::RowSum, cells::Vector{Pair{String, Any}}, time, key::RowKey, d
     return RowSum(s.time, s.columns, s.missing, shift, s.n + 1, W, W2 + w^2, mean, M2)
 end
 
+# whether the row of sums `s` is weighed by a column `log_weight`
+is_weighted(s::RowSum) = !isnothing(findfirst(==("log_weight"), s.columns))
+
 # the standard deviation of the samples in the cell `i` of the row of sums `s` and the error on
 # their weighted mean, that of a ratio of means, ``\sqrt{\sum w^2 (x - \bar x)^2} / \sum w``
 # (Cochran, Sampling techniques, 1977, ch. 6), times ``\sqrt{n / (n - 1)}``, so that weights one
-# give the error of a mean; NaN for one sample
-function spread(s::RowSum, i::Int)
+# give the error of a mean; NaN for one sample; `w` is `is_weighted(s)`, found once for the row
+function spread(s::RowSum, i::Int, w::Bool)
     k = length(s.columns)
     unbiased = s.W - s.W2 / s.W
     sd = unbiased > 0 ? sqrt(s.M2[i] / unbiased) : NaN
-    if length(s.M2) == k || isnothing(findfirst(==("log_weight"), s.columns))
+    if length(s.M2) == k || !w
         # weights one, the error of a mean as 2.2 computed it
         return sd, sd / sqrt(s.W^2 / s.W2)
     end
@@ -805,6 +808,7 @@ merged, those a weight of zero stopped before the row included
 """
 function averaged_cells(s::RowSum, samples::Int = s.n)
     out = Pair{String, Any}[ "N" => s.n, "N_eff" => s.W^2 / s.W2 ]
+    w = is_weighted(s)
     for (i, c) in enumerate(s.columns)
         if c == "log_weight"
             lw, err = mean_weight(s, samples)
@@ -812,7 +816,7 @@ function averaged_cells(s::RowSum, samples::Int = s.n)
         elseif s.missing[i]
             append!(out, [ c => missing, "err($c)" => missing, "std($c)" => missing ])
         else
-            sd, err = spread(s, i)
+            sd, err = spread(s, i, w)
             append!(out, [ c => s.shift[i] + s.mean[i], "err($c)" => err, "std($c)" => sd ])
         end
     end
@@ -899,7 +903,16 @@ name theirs, see `sample_columns`, a value other than a number
 """
 function check_averaged(d::Averaged, cells::Vector{Pair{String, Any}}, phase::Int, step::Int)
     columns = first.(cells)
-    twice = findfirst(c -> count(==(c), columns) > 1, columns)
+    # by a set: a row may have tens of thousands of columns, all the pairs of a large system
+    seen = Set{String}()
+    twice = nothing
+    for (k, c) in enumerate(columns)
+        if c in seen
+            twice = k
+            break
+        end
+        push!(seen, c)
+    end
     taken = findfirst(c -> c in ("N", "N_eff") || c in sample_columns || startswith(c, "err(") ||
                            startswith(c, "std("), columns)
     if !isnothing(twice)
@@ -1387,10 +1400,11 @@ function within(sums::AbstractDict{RowKey, RowSum}, samples::Int, (atol, rtol), 
         if s.n < min_samples
             return false
         end
+        w = is_weighted(s)
         for i in eachindex(s.columns)
             if !s.missing[i]
                 value, err = s.columns[i] == "log_weight" ? mean_weight(s, samples) :
-                             (s.shift[i] + s.mean[i], last(spread(s, i)))
+                             (s.shift[i] + s.mean[i], last(spread(s, i, w)))
                 # NaN fails it
                 if !(err ≤ atol + rtol * abs(value))
                     return false

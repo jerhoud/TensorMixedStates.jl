@@ -8,6 +8,12 @@ This file starts with the release in preparation. For what came before, see the
 archived as the [codebase release](https://doi.org/10.21468/SciPostPhysCodeb.72-r1.28) of
 the reference article.
 
+## [Unreleased]
+
+### Changed
+
+- The samples of a simulation whose rows have thousands of columns, as the correlations of every pair of a large system, are merged in time linear in the number of columns: 8 trajectories of 64 qubits took 36 minutes to merge, and now take a few seconds.
+
 ## [2.3.1] - 2026-12-03
 
 ### Fixed
