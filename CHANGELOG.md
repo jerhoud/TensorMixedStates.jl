@@ -8,6 +8,12 @@ This file starts with the release in preparation. For what came before, see the
 archived as the [codebase release](https://doi.org/10.21468/SciPostPhysCodeb.72-r1.28) of
 the reference article.
 
+## [Unreleased]
+
+### Fixed
+
+- The samples of a simulation run by several processes are no longer averaged wrongly when a merge holds the lock of the simulation more than five minutes: another process took the lock as stale and merged at the same time, leaving averages over part of the samples.
+
 ## [2.3.0] - 2026-11-26
 
 ### Added

@@ -28,6 +28,40 @@ function with_lock(f::Function, dir::String)
     end
 end
 
+"""
+    LockLost(dir)
+
+the lock of the directory `dir` of a simulation taken by another process while this one held it,
+see `held_lock!`
+"""
+struct LockLost <: Exception
+    dir::String
+end
+
+showerror(io::IO, e::LockLost) =
+    print(io, "the lock of $(e.dir) was taken by another process during a merge: nothing was written, the other " *
+              "process merges the samples")
+
+# the lock of the directory `dir` still held by this process, its file `pid host` touched so that it is not taken
+# as stale: the timer of mkpidlock that refreshes it waits for a pause that a long merge does not make, and a lock
+# untouched for five minutes is taken from a live process
+function held_lock!(dir::String)
+    path = joinpath(dir, "lock")
+    owner = isfile(path) ? read(path, String) : ""
+    if owner != "$(getpid()) $(gethostname())"
+        throw(LockLost(dir))
+    end
+    # by a descriptor opened for reading, as mkpidlock touches it: the file is read only, which touch(path), opening
+    # it for writing, is refused
+    f = Base.Filesystem.open(path, Base.Filesystem.JL_O_RDONLY)
+    try
+        touch(f)
+    finally
+        close(f)
+    end
+    return nothing
+end
+
 # the directory of the part numbered `part` of the simulation of directory `dir`
 part_dir(dir::String, part::Int) = joinpath(dir, "parts", string(part))
 
@@ -186,6 +220,7 @@ function merge_samples!(dir::String, merging; limit::Int = 100)
     try
         while !reached && k ≤ m + limit && isfile(pending_file(dir, k))
             replay!(o, read_pending(dir, k))
+            held_lock!(dir)
             reached = !isempty(tol) && within(o.opened, dir, format, tol, min_samples)
             k += 1
         end
@@ -193,13 +228,15 @@ function merge_samples!(dir::String, merging; limit::Int = 100)
         # the averaged files left as the merge before wrote them, the rows written to the others
         # cut by the next merge, which reopens them at their marks
         foreach(close, (h for h in values(o.opened) if !(h isa AveragedOpened)))
-        if e isa InterruptException
+        if e isa Union{InterruptException, LockLost}
             rethrow()
         end
         message = "sample $k cannot be merged: $(sprint(showerror, e))"
         note_failed!(dir, read_queue(dir), k, message)
         error(message)
     end
+    # nothing written once the lock is lost: the outputs, then the state of the merge
+    held_lock!(dir)
     marks = resume_marks(o)
     close!(o)
     write_merged(dir, k - 1, marks)

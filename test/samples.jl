@@ -785,3 +785,19 @@ end
         @test !isfile(joinpath(dir, "error")) && haskey(T.read_queue(dir).failed, 4)
     end
 end
+
+@testset "A merge stops once its lock is taken by another process" begin
+    # the lock refreshed and checked at each sample merged and before anything is written: a lock taken as stale by
+    # another process, after five minutes without refresh, made two merges write averages over each other
+    TMS = TensorMixedStates
+    mktempdir() do dir
+        # taken as another process takes a stale lock, removed and made anew; mkpidlock then leaves it on close
+        @test_logs (:warn, r"failed to remove pidfile") match_mode = :any TMS.with_lock(dir) do
+            TMS.held_lock!(dir)
+            rm(joinpath(dir, "lock"))
+            write(joinpath(dir, "lock"), "1 elsewhere")
+            @test_throws TMS.LockLost TMS.held_lock!(dir)
+        end
+        @test occursin("nothing was written", sprint(showerror, TMS.LockLost(dir)))
+    end
+end
