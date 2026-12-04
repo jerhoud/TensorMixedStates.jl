@@ -942,7 +942,8 @@ chains. Qubits are free fermions through the Jordan-Wigner transformation, and a
 fermions, electrons and qubits.
 
 !!! warning "Experimental"
-    `GaussianState` and `Backend` are experimental: they may change in a version 2.x.
+    `GaussianState` and `Backend` are experimental: they may change in a version 2.x, and a file
+    written from a `GaussianState` may not be read by a later version.
 
 It starts from a product state: `GaussianState{R}(system, states)` takes the descriptions of
 `State{R}`, `GaussianState(ψ)` converts a product `State`, and `SimData(backend = GaussianState)`
