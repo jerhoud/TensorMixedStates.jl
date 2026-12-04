@@ -8,7 +8,7 @@ This file starts with the release in preparation. For what came before, see the
 archived as the [codebase release](https://doi.org/10.21468/SciPostPhysCodeb.72-r1.28) of
 the reference article.
 
-## [Unreleased]
+## [2.4.0] - 2026-12-04
 
 ### Added
 
@@ -20,7 +20,6 @@ the reference article.
 ### Changed
 
 - The averaged files and `Data` of a simulation with samples have the column `skew(c)` after `std(c)`: a program reading the files by the place of their columns must take it into account, and a measurement written averaged can no longer have a column beginning with `skew(`, as a value of every site named `skew`. A simulation with samples started by an earlier version goes on, its `skew(c)` being `NaN`.
-
 - The samples of a simulation whose rows have thousands of columns, as the correlations of every pair of a large system, are merged in time linear in the number of columns: 8 trajectories of 64 qubits took 36 minutes to merge, and now take a few seconds.
 
 ## [2.3.1] - 2026-12-03

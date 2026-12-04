@@ -20,8 +20,8 @@ authors:
 repository-code: https://github.com/jerhoud/TensorMixedStates.jl
 url: https://jerhoud.github.io/TensorMixedStates.jl
 license: GPL-3.0-or-later
-version: 2.3.1
-date-released: '2026-12-03'
+version: 2.4.0
+date-released: '2026-12-04'
 keywords:
   - quantum physics
   - open quantum systems
