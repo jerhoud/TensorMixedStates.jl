@@ -44,6 +44,10 @@ jobs:
         with:
           version: ${{ matrix.version }}
           arch: ${{ matrix.arch }}
+      # the machine and the speed of its BLAS, to tell them apart from the code when the time
+      # of a job changes from run to run
+      - name: Describe the machine and its BLAS
+        run: julia --startup-file=no test/blas_diagnostics.jl
       - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
       # the tests already run instrumented: `coverage` defaults to true in julia-runtest,
