@@ -127,3 +127,8 @@ With `SimData(backend = ExactState)`, the `CreateState` phases of the script mak
 the type of its file: the measurements, against those of the MPS on the same system, tell the
 error of the truncation and of the time step. A script checked
 so on a small system then runs at the sizes no exact computation reaches.
+
+A free model, quadratic in fermions, as a hopping chain or the XX chain of qubits, has its exact
+result at hundreds of sites: with `SimData(backend = GaussianState)` the same script runs on
+Gaussian states, see [Gaussian states](@ref manual-gaussian-states), and checks the truncation
+at the sizes the simulation is run at.

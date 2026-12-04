@@ -26,6 +26,9 @@ Version 2.0 is a rewrite of the library: a program written for 1.x needs the edi
 - Conserved quantities, with weak and strong symmetries for open systems.
 - Exact states of small systems, `ExactState`, which run the same programs without truncation,
   to check a simulation (`SimData(backend = ExactState)`) or study a small system exactly.
+- Gaussian states of free fermions and qubits, `GaussianState` (experimental), which run the
+  same programs exactly at hundreds of sites when the model is quadratic in fermions
+  (`SimData(backend = GaussianState)`), see [Gaussian states](@ref manual-gaussian-states).
 - An optional high level interface, which writes a simulation in a few lines, with its
   measurements, its output files and checkpoints, from which an interrupted simulation resumes.
 - Averages over disorder: the samples of a simulation, `SimData(samples = N)` with
@@ -49,9 +52,9 @@ The `]` switches the prompt to the package manager of Julia.
 
 After downloading TMS, Julia compiles it, with no interaction on the user's part, the first time
 and after each update of TMS or of a package it uses. This compilation runs small computations,
-so that the first calls of a script do not wait for their own compilation, and takes five to six
-minutes and up to 7 GB of memory, 9 GB with Julia 1.10. On a machine with less memory, a login
-node of a cluster for instance, these computations are left out by a file
+so that the first calls of a script do not wait for their own compilation, and takes about seven
+minutes and up to 8.2 GB of memory with Julia 1.13, more with Julia 1.10. On a machine with less
+memory, a login node of a cluster for instance, these computations are left out by a file
 `LocalPreferences.toml` next to the `Project.toml` of the environment, written before
 installing TMS or before the next `using TensorMixedStates`:
 

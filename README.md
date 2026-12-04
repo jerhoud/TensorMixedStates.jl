@@ -23,7 +23,8 @@ Dicke and AKLT states, and the fully mixed state of a sector. Open systems can a
 by quantum trajectories, pure states drawn at random whose average is the density matrix. Small
 systems can also be held
 whole, without truncation, by `ExactState`, which runs the same programs exactly to check a
-simulation.
+simulation, and free models, quadratic in fermions, by `GaussianState`, exactly at hundreds of
+sites (experimental).
 Being built on ITensor, it computes fast and runs in parallel naturally. Its syntax for
 operators is meant to make observables, gates, Hamiltonians and Lindbladians easy to write,
 and an optional high level interface expresses a whole simulation in a few lines, averages over
@@ -48,6 +49,11 @@ localized source, their density profile at three times
 ```
 
 TMS requires Julia 1.10.5 or later. Note the `]`, which enters the package manager.
+
+Julia then compiles TMS, the first time and after each update, for about seven minutes and with
+up to 8 GB of memory; on a machine with less, see the
+[installation](https://jerhoud.github.io/TensorMixedStates.jl/stable/#Installation) in the
+documentation.
 
 ## A first simulation
 
