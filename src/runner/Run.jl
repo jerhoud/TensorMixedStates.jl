@@ -938,6 +938,12 @@ function stop_line(c::Checkpointer, phases::Vector)
     return "***** Stopping $(stop_place(c, phases)), $then *****"
 end
 
+# the averaged destination `d` as the summary of a run names it, its file relative to the
+# directory `dir` of the run
+average_place(d::Averaged, dir::String) =
+    d.inner isa Data ? "Data($(repr(d.inner.name)))" :
+    isempty(dir) ? sprint(show, d) : sprint(show, relative(d, dir))
+
 """
     summary_line(sd, run[, samples])
 
@@ -1037,7 +1043,8 @@ function runTMS(sd::SimData; max_time::Real = Inf, checkpoint_interval::Real = 0
         return run_simulation(sim, sd, samples, sample, start, done, ended, threading)
     end
     # what a program, or an AI running it, reads without opening the log
-    @info summary_line(sd, run)
+    @info summary_line(sd, run) * doubt_clause(doubtful(averaged_sums(run.outputs)),
+                                               run.outputs.format, d -> average_place(d, run.dir))
     return sim
 end
 
@@ -1521,7 +1528,8 @@ function run_parts(sd::SimData, settings)
     if !isnothing(b)
         merged, marks = read_merged(dir)
         run.outputs = data_outputs(dir, sd.format, marks)
-        line = samples_line(dir, merged; tolerance = !isempty(sd.tol))
+        line = samples_line(dir, merged; tolerance = !isempty(sd.tol)) *
+               doubt_clause(doubtful(averaged_sums(marks)), sd.format, d -> average_place(d, dir))
         @info ran ? summary_line(sd, run, line) :
               "simulation \"$(sd.name)\" has no sample left to run, results in $dir; $line"
     end

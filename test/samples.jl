@@ -283,8 +283,9 @@ end
         @test x["err(x)"] ≈ 1e-7 / sqrt(3) rtol = 1e-6
         # a row before the samples, shared by all, with no error
         pre = readlines("a/pre")
-        @test split(pre[1], '\t') == ["time", "N", "N_eff", "Z(1)", "err(Z(1))", "std(Z(1))"]
-        @test split(pre[2], '\t')[[2, 4, 5, 6]] == ["3", "-1", "0", "0"]
+        @test split(pre[1], '\t') ==
+              ["time", "N", "N_eff", "Z(1)", "err(Z(1))", "std(Z(1))", "skew(Z(1))"]
+        @test split(pre[2], '\t')[[2, 4, 5, 6, 7]] == ["3", "-1", "0", "0", "0"]
         @test split(readlines("a/each")[1], '\t') == ["time", "sample", "Z(1)"]
         @test split(readlines("a/each")[2], '\t')[2] == "0"
         # samples whose rows have other times cannot be averaged
@@ -538,6 +539,131 @@ end
     end
 end
 
+@testset "The skewness of the averages, sample by sample, and the averages to check" begin
+    T = TensorMixedStates
+    d = T.Averaged(T.Data("x"))
+    summed(rows) = foldl((s, r) -> T.added(s, r, 0., (1, 1, 1), d), rows;
+                         init = T.RowSum(0., first(rows)))
+    # Σz³/(Σz²)^{3/2}, z = w (x - mean), against sums in BigFloat: values far from zero, weights
+    # spread over e^±10 and hundreds of orders of magnitude apart, the samples in two orders
+    function direct(xs, lws)
+        bw = exp.(big.(lws))
+        z = bw .* (big.(xs) .- sum(bw .* xs) / sum(bw))
+        return Float64(sum(z .^ 3) / sum(z .^ 2)^1.5)
+    end
+    rng = Xoshiro(7)
+    xs = 1e6 .+ exp.(randn(rng, 200))
+    plain = [ Pair{String, Any}["x" => x, "m" => missing] for x in xs ]
+    s = summed(plain)
+    @test T.mean_skewness(s, 1, false) ≈ direct(xs, zeros(200)) rtol = 1e-8
+    cells = Dict(T.averaged_cells(s))
+    @test cells["skew(x)"] == T.mean_skewness(s, 1, false) && ismissing(cells["skew(m)"])
+    for lws in (3 .* randn(rng, 200), [ 800. * (-1)^k + k for k in 1:200 ])
+        weighed = [ Pair{String, Any}["x" => x, "log_weight" => lw] for (x, lw) in zip(xs, lws) ]
+        for order in (weighed, reverse(weighed))
+            @test T.mean_skewness(summed(order), 1, true) ≈ direct(xs, lws) rtol = 1e-8
+        end
+    end
+    # one sample, samples all equal, a row before the samples
+    @test isnan(T.mean_skewness(summed(plain[1:1]), 1, false))
+    @test T.mean_skewness(summed(fill(Pair{String, Any}["x" => 2.], 5)), 1, false) == 0
+    @test Dict(T.fixed_cells(Pair{String, Any}["x" => 1.], 3))["skew(x)"] == 0
+    # sums written by version 1 of the files, without third moments: read, their skewness unknown
+    s3 = summed(plain[1:3])
+    io = IOBuffer()
+    ser = T.Serialization.Serializer(io)
+    T.Serialization.writeheader(ser)
+    T.Serialization.serialize_type(ser, T.RowSum, false)
+    for f in fieldnames(T.RowSum)[1:9]
+        T.Serialization.serialize(ser, getfield(s3, f))
+    end
+    old = T.Serialization.deserialize(seekstart(io))
+    @test old.mean == s3.mean && old.M2 == s3.M2 && isnan(T.mean_skewness(old, 1, false))
+    more = Dict(T.averaged_cells(T.added(old, plain[4], 0., (1, 1, 1), d)))
+    @test more["x"] ≈ sum(xs[1:4]) / 4 rtol = 1e-15
+    @test isnan(more["skew(x)"])
+    io = IOBuffer()
+    T.Serialization.serialize(io, s3)
+    @test T.mean_skewness(T.Serialization.deserialize(seekstart(io)), 1, false) ==
+          T.mean_skewness(s3, 1, false)
+    # weighted sums of version 1, then a sample of a larger weight
+    lws = 3 .* randn(rng, 4)
+    weighed = [ Pair{String, Any}["x" => x, "log_weight" => lw] for (x, lw) in zip(xs, lws) ]
+    w3 = summed(weighed[1:3])
+    io = IOBuffer()
+    ser = T.Serialization.Serializer(io)
+    T.Serialization.writeheader(ser)
+    T.Serialization.serialize_type(ser, T.RowSum, false)
+    for f in fieldnames(T.RowSum)[1:9]
+        T.Serialization.serialize(ser, getfield(w3, f))
+    end
+    heavier = Pair{String, Any}["x" => xs[4], "log_weight" => maximum(lws) + 5]
+    old = T.added(T.Serialization.deserialize(seekstart(io)), heavier, 0., (1, 1, 1), d)
+    bw = exp.(big.([lws[1:3]; maximum(lws) + 5]))
+    @test Dict(T.averaged_cells(old))["x"] ≈ Float64(sum(bw .* xs[1:4]) / sum(bw)) rtol = 1e-12
+    @test isnan(T.mean_skewness(old, 1, true))
+    # to check: a column skewed, not one skewed by rounding alone, nor a symmetric one; a mean not
+    # finite; weights carried by one sample, not by twenty equal ones
+    rows = [ Pair{String, Any}["spike" => k == 7 ? 100. : 0., "sym" => sin(k),
+                               "flat" => k == 9 ? nextfloat(0.5) : 0.5,
+                               "inf" => k == 3 ? Inf : 1.] for k in 1:60 ]
+    doubts = T.doubtful([d => Dict((1, 1, 1) => summed(rows))])
+    @test [ r.column for r in doubts.skewed ] == ["spike"]
+    @test [ r.column for r in doubts.infinite ] == ["inf"] && isempty(doubts.sparse)
+    clause = T.doubt_clause(doubts, "%g", string)
+    @test occursin("averages to check: skewed in 1 column, skew(spike) of", clause)
+    @test occursin("not finite: inf of", clause)
+    # a value zero by symmetry, its rounding errors skewed: named with its error, which tells it
+    zero = summed([ Pair{String, Any}["z" => k == 7 ? 3e-17 : 0.] for k in 1:60 ])
+    err = Dict(T.averaged_cells(zero))["err(z)"]
+    @test T.mean_skewness(zero, 1, false) ≈ 58 / sqrt(60 * 59)
+    named = "skew(z) of Data(\"x\") 0.97 at time 0 (err $(T.text_cell(err, T.Printf.Format("%g"))))"
+    @test occursin(named, T.doubt_clause(T.doubtful([d => Dict((1, 1, 1) => zero)]), "%g", string))
+    # twenty Gaussian samples: their skewness is noise, 20 columns of 50 rows not flagged
+    gauss = Dict((1, r, 1) => summed([ Pair{String, Any}["g$j" => randn(rng) for j in 1:20]
+                                       for _ in 1:20 ]) for r in 1:50)
+    @test isempty(T.doubtful([d => gauss]).skewed)
+    heavy = [ Pair{String, Any}["x" => sin(k), "log_weight" => k == 1 ? 10. : 0.] for k in 1:60 ]
+    equal = [ Pair{String, Any}["x" => sin(k), "log_weight" => 0.] for k in 1:20 ]
+    doubts = T.doubtful([d => Dict((1, 1, 1) => summed(heavy), (1, 2, 1) => summed(equal))])
+    @test only(doubts.sparse).rows == 1 && only(doubts.sparse).n_eff < 2
+    @test T.doubt_clause(T.doubtful([d => Dict((1, 1, 1) => summed(equal))]), "%g", string) == ""
+    # rows of concentrated weights in two destinations, all counted
+    e = T.Averaged(T.Data("y"))
+    clause = T.doubt_clause(T.doubtful([d => Dict((1, 1, 1) => summed(heavy)),
+                                        e => Dict((1, 1, 1) => summed(heavy),
+                                                  (1, 2, 1) => summed(heavy))]), "%g", string)
+    @test occursin("weights concentrated in 3 rows of 2 destinations, the least in", clause)
+    # the line of the end of a run names them, with a directory or without
+    in_tmp() do
+        sd(final) = SimData(; name = "s", samples = 40,
+                            phases = [CreateState{Pure}(2, Qubit(), "Up"),
+                                      Realizations(c -> Gates(gates = X(1)))],
+                            final_measurements = final)
+        spike(c) = c.sample == 7 ? 100. : 0.
+        named = r"averages to check: skewed in 1 column, skew\(x\) of Data\(\"f\"\) "
+        @test_logs (:info, named) match_mode=:any runTMS(sd(Data("f") => "x" => spike);
+                                                         output = devnull)
+        named = r"averages to check: skewed in 1 column, skew\(x\) of f "
+        @test_logs (:info, named) match_mode=:any runTMS(sd("f" => "x" => spike))
+        @test split(readlines("s/f")[1], '\t') ==
+              ["time", "N", "N_eff", "x", "err(x)", "std(x)", "skew(x)"]
+        # the skewness after merges and a prolongation, as computed from the values of each sample
+        g(c) = exp(2sin(3c.sample))
+        prolonged = SimData(; name = "p", samples = 12,
+                            phases = [CreateState{Pure}(2, Qubit(), "Up"),
+                                      Realizations(c -> Gates(gates = X(1)))],
+                            final_measurements = ["a" => "x" => g, EachSample("e") => "x" => g])
+        runTMS(prolonged)
+        withenv(() -> runTMS(prolonged), "TMS_SAMPLES" => "30")
+        xs = [ parse(Float64, split(l, '\t')[3]) for l in readlines("p/e")[2:end] ]
+        @test length(xs) == 30
+        z = xs .- sum(xs) / 30
+        cells = Dict(zip(split(readlines("p/a")[1], '\t'), split(readlines("p/a")[2], '\t')))
+        @test parse(Float64, cells["skew(x)"]) ≈ sum(z .^ 3) / sum(z .^ 2)^1.5 rtol = 1e-10
+    end
+end
+
 @testset "Samples given back, a launch joining while waiting, an edited program" begin
     in_tmp() do
         up = CreateState{Pure}(4, Qubit(), "Up")
@@ -677,6 +803,10 @@ end
         write(file, [codeunits(replace(header, "TensorMixedStates $(T.samples_file_version)" =>
                                                "TensorMixedStates 0")); body])
         @test_throws "the layout of another version" runTMS(sd)
+        # a header of version 1, as 2.2 and 2.3 wrote it, is read
+        write(file, [codeunits(replace(header, "TensorMixedStates $(T.samples_file_version)" =>
+                                               "TensorMixedStates 1")); body])
+        @test T.read_merged(abspath("v")).first == 3
         write(file, kept)
         # another version of TensorMixedStates goes on, noted in the log
         T.HDF5.h5open(abspath("v/branch.h5"), "r+") do f

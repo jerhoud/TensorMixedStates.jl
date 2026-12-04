@@ -330,9 +330,10 @@ The final measurements of the `SimData` are made at the end of each sample. A fi
 then holds averages over the samples: a row for each row of a sample, matched by its phase and
 its step, the final measurements of a phase whatever its number of steps, with the columns `N`,
 the samples in it, `N_eff`, their effective number, equal to `N` here, and for each column `c`
-of the values, `c`, its mean, `err(c)`, the error on the mean, and `std(c)`, the standard
-deviation of the samples, `NaN` for one sample. The file `energy` above holds one row, the
-average ground state energy and magnetization. A row of a `Data` holds these cells, `row["Z(1)"]`
+of the values, `c`, its mean, `err(c)`, the error on the mean, `std(c)`, the standard
+deviation of the samples, and `skew(c)`, the skewness of the mean, `NaN` for one sample. The
+file `energy` above holds one row, the average ground state energy and magnetization. A row of a
+`Data` holds these cells, `row["Z(1)"]`
 and `row["err(Z(1))"]`, and gives the vector of the cells of a value of every site or of a
 vector, `row["Z"]` and `row["err(Z)"]`, as a row without samples gives the value; `row["N"]` is
 the number of samples, and a value named `N`, as the operator `N` of every site, is read by its
@@ -340,11 +341,33 @@ cells, `row["N(1)"]`, or named otherwise, `"n" => N`. A row that some samples la
 only the slow searches reach for instance, averages those that have it. The samples of a row
 must have the same time, but for rounding, and the same columns, and a value that is not a
 number cannot be averaged. A row written before the samples is shared by all, and written with
-no error and no deviation. A measurement written averaged or for each sample cannot be named
-`sample`, `weight` or `trajectory`, which the samples write or will. The means and deviations
-are updated sample after sample by the algorithm of West (1979), each value shifted by its value
-in the first sample (Chan, Golub and LeVeque 1983), accurate even when the deviation is small
-against the mean.
+no error, no deviation and no skewness. A measurement written averaged or for each sample
+cannot be named `sample`, `weight` or `trajectory`, which the samples write or will, and one
+written averaged cannot have a column named `N`, `N_eff` or beginning with `err(`, `std(` or
+`skew(`, which the averages write. The means and deviations are updated sample after sample by
+the algorithm of West (1979), each value shifted by its value in the first sample (Chan, Golub
+and LeVeque 1983), accurate even when the deviation is small against the mean, and the third
+moments by the formulas of Pébay et al. (2016).
+
+The interval `c ± 2 err(c)` holds the exact average with a probability of 95 % when the mean of
+the samples is Gaussian. `skew(c)`, ``\sum z^3 / (\sum z^2)^{3/2}`` over the contributions
+``z = w (x - c)`` of the samples, ``w`` their weights, one without, measures how far it is from
+that: the probability drops by about ``0.25\,\mathrm{skew}(c)^2`` (Hall 1988, Owen 2025), and a
+positive skewness means that most runs underestimate the average and a few overestimate it
+much; it is `NaN` as well for deviations beyond about ``10^{\pm 100}``, whose cubes overflow.
+The line `runTMS` writes at its end gives the number of averages to check and names the worst:
+the columns whose ``|\mathrm{skew}(c)|`` exceeds 0.3, about 2 % of probability lost, and five
+times the noise of its estimate for Gaussian samples, ``5\sqrt{6}/N_\mathrm{eff}``, which
+fewer than 14 samples cannot exceed, at a row where `err(c)` is beyond the rounding of `c`, the
+worst with its error, so that the skewness of a value zero by symmetry, made of rounding errors,
+is seen as such; the rows of weighted samples,
+trajectories, whose `N_eff` is below 30 and half of `N`, a few samples carrying the weight; the
+means that are not finite. A column named there makes all its error bars doubtful, not only
+those of its worst row; the others are found in the columns `skew(c)` and `N_eff`. A column not
+named is not proven right: a rare value, or a large weight, that no sample drew leaves no trace
+in the samples, and a symmetric law escapes `skew(c)`: its heavy tails make `c ± 2 err(c)`
+rather too wide, but with an infinite variance `err(c)` jumps with each large value, and a stop
+on `tol` may come too early.
 
 `EachSample(d)` writes to `d` a row for each sample instead, after the time the column `sample`
 giving its index, 0 before the samples: the file `energies` above holds the energy of each

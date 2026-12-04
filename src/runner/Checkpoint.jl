@@ -16,7 +16,11 @@ the layout version of the files a run with samples keeps once it ends, `branch.h
 and those of `pending`, apart from the checkpoints: a later TensorMixedStates reads them while it
 can. Raise it with any change of `write_commit`, of the marks or of the rows these files serialize.
 """
-const samples_file_version = 1
+const samples_file_version = 2
+
+# the versions of the files of the samples this one reads: version 1 has no third moments in the
+# sums of `merged.jls`, read as unknown, see `RowSum`
+const samples_file_versions_read = ("1", "2")
 
 # the line naming what wrote a file of the samples, see check_written
 written_by() = "TensorMixedStates $samples_file_version Julia $VERSION version " *
@@ -26,7 +30,7 @@ written_by() = "TensorMixedStates $samples_file_version Julia $VERSION version "
 # one cannot read it
 function check_written(file::String, line::AbstractString)
     w = split(line)
-    if length(w) ≠ 6 || w[1] ≠ "TensorMixedStates" || w[2] ≠ string(samples_file_version)
+    if length(w) ≠ 6 || w[1] ≠ "TensorMixedStates" || !(w[2] in samples_file_versions_read)
         error("$file has the layout of another version of TensorMixedStates: go on with the " *
               "versions that wrote it, as the log of the run names them")
     end

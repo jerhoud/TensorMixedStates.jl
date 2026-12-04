@@ -112,9 +112,11 @@ runTMS(SimData(
 ```
 
 The files hold the averages over the trajectories, with their errors, columns `c`, `err(c)`,
-`std(c)`, `N` and `N_eff`, and `EachSample("final")` a row for each trajectory. Everything the
-samples of a disorder do, the trajectories do: `tol` stops them once the errors are small
-enough, `TMS_SAMPLES` prolongs a finished run, and the program launched several times at once
+`std(c)`, `skew(c)`, `N` and `N_eff`, and `EachSample("final")` a row for each trajectory; the
+line `runTMS` writes at its end names the averages to check, see [Samples and disorder](@ref).
+Everything the samples of a disorder do, the trajectories do: `tol` stops them once the errors
+are small enough, `TMS_SAMPLES` prolongs a finished run, and the program launched several times
+at once
 shares them between the processes. A pure state prepared once, a ground state for instance,
 becomes the starting point of every trajectory by `ConvertState{Trajectory}()` after the phase
 that computes it. The value `:jumps` counts the jumps the dissipators of the `Evolve` phases drew

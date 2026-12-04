@@ -371,8 +371,8 @@ end
 
 a destination kept in memory, a vector of rows, each the time then the pairs `name => value`
 measured, see `DataRow`, and a table of the cells of these values, see `DataTable`; in a
-simulation with samples, the cells averaged, `N`, `N_eff`, `c`, `err(c)` and `std(c)`, see
-`Averaged`
+simulation with samples, the cells averaged, `N`, `N_eff`, `c`, `err(c)`, `std(c)` and
+`skew(c)`, see `Averaged`
 """
 struct Data <: Destination
     name::String
@@ -444,9 +444,10 @@ function numbered(columns::Vector{String}, prefix::String, suffix::String)
 end
 
 # the cells `name(k)` or `name[k]`, k = 1 to n, of the row `r` as a vector, Re and Im making a
-# complex number, or their `err` or `std` for `err(name)` or `std(name)`; nothing when it has none
+# complex number, or their `err`, `std` or `skew` for `err(name)`, `std(name)` or `skew(name)`;
+# nothing when it has none
 function numbered_cells(r::DataRow, name::AbstractString)
-    m = match(r"^(err|std)\((.*)\)$", name)
+    m = match(r"^(err|std|skew)\((.*)\)$", name)
     pre, base, post = isnothing(m) ? ("", name, "") : ("$(m[1])(", m[2], ")")
     cells = measured_cells(r.measured)
     # the complex number of the cells Re and Im of `c`, nothing when the row lacks one of them
@@ -682,7 +683,8 @@ row_place((phase, step, _)::RowKey) =
     RowSum(time, cells)
 
 the sums over the samples of a row of an averaged destination, by the algorithm of West (1979),
-each cell shifted by its value in the first sample (Chan, Golub and LeVeque 1983)
+each cell shifted by its value in the first sample (Chan, Golub and LeVeque 1983), and those of
+the third moments, for the skewness of the mean (Pébay et al. 2016)
 """
 struct RowSum
     time::Any
@@ -694,13 +696,40 @@ struct RowSum
     W2::Float64
     mean::Vector{Float64}
     M2::Vector{Float64}
+    W3::Float64
+    M3::Vector{Float64}
 end
 
 function RowSum(time, cells::Vector{Pair{String, Any}})
     k = length(cells)
     return RowSum(time, first.(cells), [ ismissing(x) for (_, x) in cells ],
                   [ ismissing(x) ? 0. : Float64(x) for (_, x) in cells ], 0, 0., 0., zeros(k),
-                  zeros(k))
+                  zeros(k), 0., zeros(k))
+end
+
+# written before the fields of a RowSum from the version 2 of the files of the samples on (see
+# `samples_file_version`), so that a RowSum of version 1, without third moments, is still read
+struct RowSumLayout
+    version::Int
+end
+
+function Serialization.serialize(s::Serialization.AbstractSerializer, r::RowSum)
+    Serialization.serialize_type(s, RowSum, false)
+    serialize(s, RowSumLayout(2))
+    for f in fieldnames(RowSum)
+        serialize(s, getfield(r, f))
+    end
+    return nothing
+end
+
+# a RowSum of version 1 has its third moments unknown, NaN
+function Serialization.deserialize(s::Serialization.AbstractSerializer, ::Type{RowSum})
+    first = deserialize(s)
+    if first isa RowSumLayout
+        return RowSum((deserialize(s) for _ in 1:fieldcount(RowSum))...)
+    end
+    columns, missing, shift, n, W, W2, mean, M2 = (deserialize(s) for _ in 1:8)
+    return RowSum(first, columns, missing, shift, n, W, W2, mean, M2, NaN, fill(NaN, length(M2)))
 end
 
 # whether two times of a row are the same but for rounding, see `rounding_tol`: a step computed
@@ -732,18 +761,23 @@ function added(s::RowSum, cells::Vector{Pair{String, Any}}, time, key::RowKey, d
     # weighted, M2 holds after the sums of `spread` those of the error of a weighted mean,
     # Σw²(y - mean)² and Σw²(y - mean), which are M2 and 0 for weights one
     M2 = length(s.M2) == k && !isnothing(iw) ? [s.M2; s.M2; zeros(k)] : copy(s.M2)
+    # weighted, M3 holds Σw³(y - mean)³, Σw³(y - mean)² and Σw³(y - mean), which are M3, M2 and 0
+    # for weights one
+    M3 = length(s.M3) == k && !isnothing(iw) ? [s.M3; s.M2[1:k]; zeros(k)] : copy(s.M3)
+    W3 = s.W3
     w = 1.
     if !isnothing(iw)
         lw = Float64(last(cells[iw]))
         if lw > shift[iw]
             f = exp(shift[iw] - lw)
-            W, W2 = f * W, f^2 * W2
+            W, W2, W3 = f * W, f^2 * W2, f^3 * W3
             M2 = [ f * M2[1:k] ; f^2 * M2[k+1:3k] ]
+            M3 = f^3 * M3
             shift[iw] = lw
         end
         w = exp(lw - shift[iw])
     end
-    W2_before = W2
+    W2_before, W3_before = W2, W3
     W += w
     for (i, (column, x)) in enumerate(cells)
         if i == iw
@@ -757,16 +791,26 @@ function added(s::RowSum, cells::Vector{Pair{String, Any}}, time, key::RowKey, d
             delta = y - mean[i]
             moved = (w / W) * delta
             mean[i] += moved
+            if isnothing(iw)
+                # Pébay et al. 2016, eq. 3.7 with p = 3, from M2 before the sample
+                M3[i] += -3moved * M2[i] - moved^3 * (W - w) + (y - mean[i])^3
+            end
             M2[i] += w * delta * (y - mean[i])
             if !isnothing(iw)
-                # the weighted sums around the mean, moved with it
+                # the weighted sums around the mean, moved with it (Pébay et al. 2016, eq. 3.32)
                 S, T = M2[k + i], M2[2k + i]
                 M2[k + i] = S - 2moved * T + moved^2 * W2_before + w^2 * (y - mean[i])^2
                 M2[2k + i] = T - moved * W2_before + w^2 * (y - mean[i])
+                A3, A2, A1 = M3[i], M3[k + i], M3[2k + i]
+                d = y - mean[i]
+                M3[i] = A3 - 3moved * A2 + 3moved^2 * A1 - moved^3 * W3_before + w^3 * d^3
+                M3[k + i] = A2 - 2moved * A1 + moved^2 * W3_before + w^3 * d^2
+                M3[2k + i] = A1 - moved * W3_before + w^3 * d
             end
         end
     end
-    return RowSum(s.time, s.columns, s.missing, shift, s.n + 1, W, W2 + w^2, mean, M2)
+    return RowSum(s.time, s.columns, s.missing, shift, s.n + 1, W, W2 + w^2, mean, M2, W3 + w^3,
+                  M3)
 end
 
 # whether the row of sums `s` is weighed by a column `log_weight`
@@ -799,12 +843,21 @@ function mean_weight(s::RowSum, samples::Int)
     return s.shift[i] + log(m), err
 end
 
+# the skewness of the mean of the cell `i` of the row of sums `s`, Σz³/(Σz²)^{3/2} for the
+# contributions z = w (x - mean) of the samples: NaN for one sample or deviations beyond about
+# 1e±100, whose cubes overflow, 0 for samples all equal; `w` is `is_weighted(s)`
+function mean_skewness(s::RowSum, i::Int, w::Bool)
+    k = length(s.columns)
+    den = length(s.M2) == k || !w ? s.M2[i] : s.M2[k + i]
+    return s.n < 2 ? NaN : den > 0 ? s.M3[i] / den^1.5 : 0.
+end
+
 """
     averaged_cells(s, samples = s.n)
 
-the cells of the row of sums `s`: `N`, `N_eff`, and for each cell its mean, the error on it and
-the standard deviation of the samples, `NaN` for one sample; the mean weight over the `samples`
-merged, those a weight of zero stopped before the row included
+the cells of the row of sums `s`: `N`, `N_eff`, and for each cell its mean, the error on it, the
+standard deviation of the samples and the skewness of the mean, `NaN` for one sample; the mean
+weight over the `samples` merged, those a weight of zero stopped before the row included
 """
 function averaged_cells(s::RowSum, samples::Int = s.n)
     out = Pair{String, Any}[ "N" => s.n, "N_eff" => s.W^2 / s.W2 ]
@@ -814,21 +867,121 @@ function averaged_cells(s::RowSum, samples::Int = s.n)
             lw, err = mean_weight(s, samples)
             append!(out, [ c => lw, "err($c)" => err ])
         elseif s.missing[i]
-            append!(out, [ c => missing, "err($c)" => missing, "std($c)" => missing ])
+            append!(out, [ c => missing, "err($c)" => missing, "std($c)" => missing,
+                           "skew($c)" => missing ])
         else
             sd, err = spread(s, i, w)
-            append!(out, [ c => s.shift[i] + s.mean[i], "err($c)" => err, "std($c)" => sd ])
+            append!(out, [ c => s.shift[i] + s.mean[i], "err($c)" => err, "std($c)" => sd,
+                           "skew($c)" => mean_skewness(s, i, w) ])
         end
     end
     return out
 end
 
-# the cells of a row written before the samples, which all share it: no error, no deviation
+# above it, c ± 2 err(c) loses about 2 % of coverage, 0.25 skew(c)² at z = 2 from the term in γ²
+# of the coverage error of a two-sided interval (Hall 1988, Table 1, row Norm; Owen 2025 for the
+# Student t interval)
+const skew_alarm = 0.3
+
+# skew(c) is also flagged only beyond this many standard deviations of its estimate for Gaussian
+# samples, about √6 / N_eff, so that the noise of small runs is not
+const skew_noise_sigmas = 5
+
+# a weighted row whose N_eff is below it and half its samples is flagged, chosen on synthetic laws
+const n_eff_alarm = 30
+
+"""
+    doubtful(sums)
+
+the averages to check among `sums`, `destination => rows of sums`: `(; skewed, sparse, infinite)`,
+the most skewed row of each column, the rows of concentrated weights and the means not finite
+"""
+function doubtful(sums)
+    skewed, sparse, infinite = [], [], []
+    for (d, rows) in sums
+        worst, order, nonfinite = Dict{String, Any}(), String[], String[]
+        low, low_rows = nothing, 0
+        for key in sort!(collect(keys(rows)))
+            s = rows[key]
+            w = is_weighted(s)
+            n_eff = s.W^2 / s.W2
+            if w && n_eff < n_eff_alarm && n_eff < s.n / 2
+                low_rows += 1
+                if isnothing(low) || n_eff < low.n_eff
+                    low = (; n_eff, s.time)
+                end
+            end
+            threshold = max(skew_alarm, skew_noise_sigmas * sqrt(6) / n_eff)
+            for (i, c) in enumerate(s.columns)
+                if c == "log_weight" || s.missing[i]
+                    continue
+                end
+                m = s.shift[i] + s.mean[i]
+                if !isfinite(m)
+                    if !(c in nonfinite)
+                        push!(nonfinite, c)
+                    end
+                    continue
+                end
+                _, err = spread(s, i, w)
+                g = mean_skewness(s, i, w)
+                if !(abs(g) > threshold && err > rounding_tol * abs(m))
+                    continue
+                end
+                if !haskey(worst, c)
+                    push!(order, c)
+                    worst[c] = (; skew = g, err, s.time)
+                elseif abs(g) > abs(worst[c].skew)
+                    worst[c] = (; skew = g, err, s.time)
+                end
+            end
+        end
+        append!(skewed, [ (; destination = d, column = c, worst[c]...) for c in order ])
+        if !isnothing(low)
+            push!(sparse, (; destination = d, rows = low_rows, low...))
+        end
+        append!(infinite, [ (; destination = d, column = c) for c in nonfinite ])
+    end
+    sort!(skewed; by = r -> -abs(r.skew))
+    sort!(sparse; by = r -> r.n_eff)
+    return (; skewed, sparse, infinite)
+end
+
+# the clause of the summary of a run naming the worst of the averages to check, see `doubtful`,
+# the numbers in the Printf `format`, a destination named by `place(destination)`
+function doubt_clause(doubts, format::AbstractString, place)
+    f = Printf.Format(format)
+    plural(n, word) = n == 1 ? "1 $word" : "$n $(word)s"
+    (; skewed, sparse, infinite) = doubts
+    parts = String[]
+    if !isempty(skewed)
+        r = first(skewed)
+        push!(parts, "skewed in $(plural(length(skewed), "column")), skew($(r.column)) of " *
+                     "$(place(r.destination)) $(round(r.skew; digits = 2)) at time " *
+                     "$(text_cell(r.time, f)) (err $(text_cell(r.err, f)))")
+    end
+    if !isempty(sparse)
+        r = first(sparse)
+        rows = sum(x.rows for x in sparse)
+        dests = length(sparse) == 1 ? place(r.destination) :
+                "$(length(sparse)) destinations, the least in $(place(r.destination))"
+        push!(parts, "weights concentrated in $(plural(rows, "row")) of $dests, N_eff " *
+                     "$(round(r.n_eff; digits = 1)) at time $(text_cell(r.time, f))")
+    end
+    if !isempty(infinite)
+        named = [ "$(r.column) of $(place(r.destination))" for r in first(infinite, 3) ]
+        push!(parts, "not finite: " * join(named, ", ") * (length(infinite) > 3 ? ", …" : ""))
+    end
+    return isempty(parts) ? "" : "; averages to check: " * join(parts, "; ")
+end
+
+# the cells of a row written before the samples, which all share it: no error, no deviation, no
+# skewness
 function fixed_cells(cells::Vector{Pair{String, Any}}, samples::Int)
     out = Pair{String, Any}[ "N" => samples, "N_eff" => Float64(samples) ]
     for (c, x) in cells
         z = ismissing(x) ? missing : 0.
-        append!(out, [ c => x, "err($c)" => z, "std($c)" => z ])
+        append!(out, [ c => x, "err($c)" => z, "std($c)" => z, "skew($c)" => z ])
     end
     return out
 end
@@ -914,7 +1067,7 @@ function check_averaged(d::Averaged, cells::Vector{Pair{String, Any}}, phase::In
         push!(seen, c)
     end
     taken = findfirst(c -> c in ("N", "N_eff") || c in sample_columns || startswith(c, "err(") ||
-                           startswith(c, "std("), columns)
+                           startswith(c, "std(") || startswith(c, "skew("), columns)
     if !isnothing(twice)
         error("two columns of $d would be named $(columns[twice]): give one of the measurements " *
               "a name of its own, as \"name\" => op")
@@ -1298,6 +1451,20 @@ function rewrite_averaged!(o::Outputs, marks::AbstractDict)
     end
     return nothing
 end
+
+"""
+    averaged_sums(o)
+    averaged_sums(marks)
+
+the rows of sums of each averaged destination of the outputs `o`, or of the `marks` of a commit,
+`destination => sums`, see `doubtful`
+"""
+averaged_sums(o::Outputs) =
+    lock(o.lock) do
+        [ d => h.sums for (d, h) in o.opened if h isa AveragedOpened ]
+    end
+
+averaged_sums(marks::AbstractDict) = [ d => m.sums for (d, m) in marks if m isa AveragedMark ]
 
 """
     take_records!(o)

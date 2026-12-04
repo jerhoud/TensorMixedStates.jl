@@ -37,7 +37,7 @@ import ITensorMPS: maxlinkdim, expect, apply, sample
 using ITensors, ITensorMPS, LinearAlgebra, Random, HDF5
 using Serialization: serialize, deserialize
 using FileWatching.Pidfile: trymkpidlock
-import Printf, JSON, Dates, Logging, Markdown, Tables, KrylovKit
+import Printf, JSON, Dates, Logging, Markdown, Tables, KrylovKit, Serialization
 
 # Sites, systems and states
 include("core/Operators.jl")

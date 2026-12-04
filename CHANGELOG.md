@@ -10,7 +10,14 @@ the reference article.
 
 ## [Unreleased]
 
+### Added
+
+- `skew(c)`, a column of the averages of a simulation with samples: the skewness of the mean `c`.
+- The line `runTMS` writes at the end of a simulation with samples counts the averages to check and names the worst: skewed beyond 0.3, weights carried by fewer than 30 effective samples and half of them, not finite.
+
 ### Changed
+
+- The averaged files and `Data` of a simulation with samples have the column `skew(c)` after `std(c)`: a program reading the files by the place of their columns must take it into account, and a measurement written averaged can no longer have a column beginning with `skew(`, as a value of every site named `skew`. A simulation with samples started by an earlier version goes on, its `skew(c)` being `NaN`.
 
 - The samples of a simulation whose rows have thousands of columns, as the correlations of every pair of a large system, are merged in time linear in the number of columns: 8 trajectories of 64 qubits took 36 minutes to merge, and now take a few seconds.
 

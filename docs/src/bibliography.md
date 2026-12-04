@@ -97,6 +97,19 @@ The articles the methods of TMS come from, each with what it gives TMS. To cite 
   [arXiv:1501.06786](https://arxiv.org/abs/1501.06786): `steady_state`, by dmrg on
   ``L^\dagger L``.
 
+## Averages over samples
+
+- P. Hall, *Theoretical Comparison of Bootstrap Confidence Intervals*, Ann. Statist. 16, 927
+  (1988), [doi:10.1214/aos/1176350933](https://doi.org/10.1214/aos/1176350933), and A. B. Owen,
+  *Coverage errors for Student's t confidence intervals comparable to those in Hall (1988)*,
+  [arXiv:2501.07645](https://arxiv.org/abs/2501.07645) (2025): the coverage of an interval on a
+  mean lowered by the skewness of the samples, the threshold on `skew(c)` in the summary of a run.
+- P. Pébay, T. B. Terriberry, H. Kolla and J. Bennett, *Numerically stable, scalable formulas for
+  parallel and online computation of higher-order multivariate central moments with arbitrary
+  weights*, Comput. Stat. 31, 1305 (2016),
+  [doi:10.1007/s00180-015-0637-z](https://doi.org/10.1007/s00180-015-0637-z): the third moments
+  of the samples updated sample after sample, for `skew(c)`.
+
 ## States and measurements
 
 - M. T. Fishman and S. R. White, *Compression of correlation matrices and an efficient method
