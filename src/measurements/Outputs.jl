@@ -893,13 +893,15 @@ const n_eff_alarm = 30
 """
     doubtful(sums)
 
-the averages to check among `sums`, `destination => rows of sums`: `(; skewed, sparse, infinite)`,
-the most skewed row of each column, the rows of concentrated weights and the means not finite
+the averages to check among `sums`, `destination => rows of sums`: `(; skewed, sparse, infinite,
+times, cells, columns)`, the most skewed row of each column, the rows of concentrated weights, the
+means not finite, the sorted times of the skewed averages, the averages and the columns tested
 """
 function doubtful(sums)
     skewed, sparse, infinite = [], [], []
+    times, cells, columns = [], 0, 0
     for (d, rows) in sums
-        worst, order, nonfinite = Dict{String, Any}(), String[], String[]
+        worst, order, nonfinite, tested = Dict{String, Any}(), String[], String[], Set{String}()
         low, low_rows = nothing, 0
         for key in sort!(collect(keys(rows)))
             s = rows[key]
@@ -925,9 +927,12 @@ function doubtful(sums)
                 end
                 _, err = spread(s, i, w)
                 g = mean_skewness(s, i, w)
+                push!(tested, c)
+                cells += 1
                 if !(abs(g) > threshold && err > rounding_tol * abs(m))
                     continue
                 end
+                push!(times, s.time)
                 if !haskey(worst, c)
                     push!(order, c)
                     worst[c] = (; skew = g, err, s.time)
@@ -941,10 +946,11 @@ function doubtful(sums)
             push!(sparse, (; destination = d, rows = low_rows, low...))
         end
         append!(infinite, [ (; destination = d, column = c) for c in nonfinite ])
+        columns += length(tested)
     end
     sort!(skewed; by = r -> -abs(r.skew))
     sort!(sparse; by = r -> r.n_eff)
-    return (; skewed, sparse, infinite)
+    return (; skewed, sparse, infinite, times = sort!(times), cells, columns)
 end
 
 # the clause of the summary of a run naming the worst of the averages to check, see `doubtful`,
@@ -952,11 +958,16 @@ end
 function doubt_clause(doubts, format::AbstractString, place)
     f = Printf.Format(format)
     plural(n, word) = n == 1 ? "1 $word" : "$n $(word)s"
-    (; skewed, sparse, infinite) = doubts
+    (; skewed, sparse, infinite, times, cells, columns) = doubts
     parts = String[]
     if !isempty(skewed)
         r = first(skewed)
-        push!(parts, "skewed in $(plural(length(skewed), "column")), skew($(r.column)) of " *
+        n = length(times)
+        span = first(times) == last(times) ? "at time $(text_cell(first(times), f))" :
+               "at times $(text_cell(first(times), f)) to $(text_cell(last(times), f)), " *
+               "half by $(text_cell(times[cld(n, 2)], f))"
+        push!(parts, "skewed in $(length(skewed)) of $(plural(columns, "column")) ($n of " *
+                     "$(plural(cells, "average")) $span), skew($(r.column)) of " *
                      "$(place(r.destination)) $(round(r.skew; digits = 2)) at time " *
                      "$(text_cell(r.time, f)) (err $(text_cell(r.err, f)))")
     end

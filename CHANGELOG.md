@@ -13,7 +13,7 @@ the reference article.
 ### Added
 
 - `skew(c)`, a column of the averages of a simulation with samples: the skewness of the mean `c`.
-- The line `runTMS` writes at the end of a simulation with samples counts the averages to check and names the worst: skewed beyond 0.3, weights carried by fewer than 30 effective samples and half of them, not finite.
+- The line `runTMS` writes at the end of a simulation with samples counts the averages to check and names the worst: skewed beyond 0.3, with the times they fall at, weights carried by fewer than 30 effective samples and half of them, not finite.
 
 ### Changed
 

@@ -362,7 +362,9 @@ fewer than 14 samples cannot exceed, at a row where `err(c)` is beyond the round
 worst with its error, so that the skewness of a value zero by symmetry, made of rounding errors,
 is seen as such; the rows of weighted samples,
 trajectories, whose `N_eff` is below 30 and half of `N`, a few samples carrying the weight; the
-means that are not finite. A column named there makes all its error bars doubtful, not only
+means that are not finite. For the skewed columns, it also counts them among the columns tested,
+counts the skewed averages among those tested and gives their first, median and last times,
+which tells a transient from a lasting doubt. A column named there makes all its error bars doubtful, not only
 those of its worst row; the others are found in the columns `skew(c)` and `N_eff`. A column not
 named is not proven right: a rare value, or a large weight, that no sample drew leaves no trace
 in the samples, and a symmetric law escapes `skew(c)`: its heavy tails make `c ± 2 err(c)`

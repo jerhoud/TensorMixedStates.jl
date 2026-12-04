@@ -542,8 +542,8 @@ end
 @testset "The skewness of the averages, sample by sample, and the averages to check" begin
     T = TensorMixedStates
     d = T.Averaged(T.Data("x"))
-    summed(rows) = foldl((s, r) -> T.added(s, r, 0., (1, 1, 1), d), rows;
-                         init = T.RowSum(0., first(rows)))
+    summed(rows, time = 0.) = foldl((s, r) -> T.added(s, r, time, (1, 1, 1), d), rows;
+                                    init = T.RowSum(time, first(rows)))
     # Σz³/(Σz²)^{3/2}, z = w (x - mean), against sums in BigFloat: values far from zero, weights
     # spread over e^±10 and hundreds of orders of magnitude apart, the samples in two orders
     function direct(xs, lws)
@@ -611,7 +611,15 @@ end
     @test [ r.column for r in doubts.skewed ] == ["spike"]
     @test [ r.column for r in doubts.infinite ] == ["inf"] && isempty(doubts.sparse)
     clause = T.doubt_clause(doubts, "%g", string)
-    @test occursin("averages to check: skewed in 1 column, skew(spike) of", clause)
+    @test occursin("averages to check: skewed in 1 of 3 columns (1 of 3 averages at time 0), " *
+                   "skew(spike) of", clause)
+    # where the skewed averages fall: their number among those tested, their first, median and
+    # last times
+    at(t, flagged) = summed([ Pair{String, Any}["spike" => flagged && k == 7 ? 100. : 0.,
+                                                "sym" => sin(k)] for k in 1:60 ], t)
+    timed = Dict((1, k, 1) => at(t, t != 3.) for (k, t) in enumerate([4., 1., 3., 2.]))
+    @test occursin("skewed in 1 of 2 columns (3 of 8 averages at times 1 to 4, half by 2), " *
+                   "skew(spike) of", T.doubt_clause(T.doubtful([d => timed]), "%g", string))
     @test occursin("not finite: inf of", clause)
     # a value zero by symmetry, its rounding errors skewed: named with its error, which tells it
     zero = summed([ Pair{String, Any}["z" => k == 7 ? 3e-17 : 0.] for k in 1:60 ])
@@ -641,10 +649,10 @@ end
                                       Realizations(c -> Gates(gates = X(1)))],
                             final_measurements = final)
         spike(c) = c.sample == 7 ? 100. : 0.
-        named = r"averages to check: skewed in 1 column, skew\(x\) of Data\(\"f\"\) "
+        named = r"to check: skewed in 1 of 1 column \(1 of 1 average at time \S+\), skew\(x\) of Data\(\"f\"\) "
         @test_logs (:info, named) match_mode=:any runTMS(sd(Data("f") => "x" => spike);
                                                          output = devnull)
-        named = r"averages to check: skewed in 1 column, skew\(x\) of f "
+        named = r"to check: skewed in 1 of 1 column \(1 of 1 average at time \S+\), skew\(x\) of f "
         @test_logs (:info, named) match_mode=:any runTMS(sd("f" => "x" => spike))
         @test split(readlines("s/f")[1], '\t') ==
               ["time", "N", "N_eff", "x", "err(x)", "std(x)", "skew(x)"]
