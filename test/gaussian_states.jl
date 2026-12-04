@@ -1612,6 +1612,19 @@ end
     @test only(values(Dict(measure(g, [EntanglementSpectrum(1, 4)])))) ≈ [entanglement_spectrum(g, 1); 0; 0]
 end
 
+@testset "a pure state under a generator follows its operator" begin
+    # Evolver(K) followed as K, constant and depending on time, as by ExactState; a dissipator refused as by State
+    fs = System(4, Fermion())
+    st = ["Occ", "Emp", "Occ", "Emp"]
+    H = sum(dag(C)(j) * C(j + 1) + dag(C)(j + 1) * C(j) for j in 1:3)
+    g = GaussianState{Pure}(fs, st)
+    e = ExactState{Pure}(fs, st)
+    @test gs_same(evolve(Evolver(-im * H), 0.7, g; nsteps = 2), evolve(-im * H, 0.7, e; nsteps = 2).state, fs)
+    terms = [Evolver(-im * H), Evolver(-im * N(1)) => t -> cos(2t)]
+    @test gs_same(evolve(terms, 1.2, g; nsteps = 3), evolve([-im * H, -im * N(1) => t -> cos(2t)], 1.2, e; nsteps = 3).state, fs)
+    @test_throws "mix the state" evolve(-im * H + Dissipator(C)(1), 0.7, g; nsteps = 1)
+end
+
 @testset "refusals that say what to do" begin
     # a mixed state of parity coherences sent to trajectories; components beyond max_terms in a trajectory, the
     # projectors of a dephasing, sent to its unitary jumps (both reported from the runs of ising_quench, 2026-11-28)

@@ -124,9 +124,16 @@ prepared_evolver(state::GaussianState, a::Union{IndexedOp, Pair}, mpo_limits::Li
                  duration::Union{Nothing, Number} = nothing) =
     prepared_evolver(state, [a], mpo_limits; duration)
 
+# a pure state follows the operator of a generator, as a State and an ExactState do
 prepared_evolver(state::GaussianState{Pure}, terms::AbstractVector, ::Limits = Limits();
                  duration::Union{Nothing, Number} = nothing) =
-    gaussian_evolver(state, terms, duration; lossy = false)
+    gaussian_evolver(state, followed_terms(terms), duration; lossy = false)
+
+# the terms, each generator replaced by the operator a pure state follows; a malformed term is
+# left to `split_terms` and its message
+followed_terms(terms::AbstractVector) =
+    [t isa IndexedOp ? followed_operator(t) :
+     t isa Pair && first(t) isa IndexedOp ? followed_operator(first(t)) => last(t) : t for t in terms]
 
 # a trajectory draws its jumps, see `trajectory_evolver`, its ket following the operators of
 # `ket_evolver`
@@ -317,8 +324,7 @@ function gaussian_evolver(state::GaussianState, terms::AbstractVector, duration:
     k = findfirst(op -> !(op isa IndexedOp{IsOperator}), ops)
     if !isnothing(k)
         throw(ArgumentError("the Gaussian backend evolves a pure state or a trajectory under operators, as " *
-                            "-im * H, and $(obs_name(ops[k])) is not one: give the operator K of a generator " *
-                            "ρ ↦ Kρ + ρK†"))
+                            "-im * H, and $(obs_name(ops[k])) is not one"))
     end
     system = state.system
     even = even_states(state)
