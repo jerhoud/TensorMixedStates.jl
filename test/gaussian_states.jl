@@ -840,6 +840,30 @@ end
     end
 end
 
+@testset "averages over Gaussian trajectories, their skewness against the values of each" begin
+    # jumps that make ⟨Z⟩ differ from one trajectory to the next, weights slightly away from one
+    sys = System(5, Qubit())
+    xy = sum(X(j) * X(j + 1) + Y(j) * Y(j + 1) for j in 1:4)
+    ev = -im * xy + sum(0.5 * Dissipator(Sp)(j) for j in 1:5) + 0.3 * Dissipator(N)(4)
+    phases = [CreateState{Trajectory}(sys, ["Dn", "Up", "Dn", "Dn", "Up"]),
+              Evolve(evolver = ev, duration = 1.2, time_step = 0.1)]
+    sim = in_tmp(() -> runTMS(SimData(; name = "a", backend = TensorMixedStates.GaussianState,
+                                      phases, seed = 3, samples = 40,
+                                      final_measurements = [Data("f") => Z,
+                                                            EachSample(Data("e")) => Z]);
+                              output = devnull))
+    row, each = only(sim.data["f"]), sim.data["e"]
+    @test row["N"] == 40 && length(each) == 40
+    w = exp.(big.([ r["log_weight"] for r in each ]))
+    for j in 1:5
+        x = [ r["Z($j)"] for r in each ]
+        z = w .* (x .- sum(w .* x) / sum(w))
+        @test length(unique(x)) > 20
+        @test row["Z($j)"] ≈ Float64(sum(w .* x) / sum(w)) rtol = 1e-12
+        @test row["skew(Z($j))"] ≈ Float64(sum(z .^ 3) / sum(z .^ 2)^1.5) rtol = 1e-9
+    end
+end
+
 @testset "sectors of the parity of ising_quench" begin
     # from |↓…↓⟩ (no definite parity along X), the ring is refused with its remedy; each sector, projected,
     # has a definite parity, and the mean of the two trajectories drawn with the same generator is the
