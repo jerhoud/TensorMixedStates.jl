@@ -81,3 +81,45 @@ function fock_density(M::AbstractMatrix{<:Real})
     end
     transpose(W)
 end
+
+# γ_α|x⟩ = coef |y⟩ for the Fock states of index x and y, from 0, as majorana_on_fock and the first mode
+# the most significant bit
+function monomial_on_index(α::AbstractVector{Int}, x::Int, m::Int)
+    coef = one(ComplexF64)
+    for a in Iterators.reverse(α)
+        pos = m - (a + 1) ÷ 2
+        s = iseven(count_ones(x >> (pos + 1))) ? 1 : -1
+        coef *= isodd(a) ? s : s * im * ((x >> pos) & 1 == 1 ? -1 : 1)
+        x ⊻= 1 << pos
+    end
+    coef, x
+end
+
+"""
+    moment_density(value, m)
+
+the density matrix, on the Fock states of m modes as `fock_density`, of the even state of moments
+⟨γ_α⟩ = value(α) for α increasing and of even length in 1:2m: 2^{-m} Σ_α ⟨γ_α†⟩ γ_α, in a time of
+order 8^m.
+"""
+function moment_density(value, m::Int)
+    N = 2^m
+    ρ = zeros(ComplexF64, N, N)
+    for mask in 0:2^(2m)-1
+        if isodd(count_ones(mask))
+            continue
+        end
+        α = [a for a in 1:2m if (mask >> (a - 1)) & 1 == 1]
+        v = isempty(α) ? one(ComplexF64) : ComplexF64(value(α))
+        if iszero(v)
+            continue
+        end
+        w = length(α)
+        c = (iseven(w * (w - 1) ÷ 2) ? v : -v) / N
+        for x in 0:N-1
+            coef, y = monomial_on_index(α, x, m)
+            ρ[y + 1, x + 1] += c * coef
+        end
+    end
+    ρ
+end

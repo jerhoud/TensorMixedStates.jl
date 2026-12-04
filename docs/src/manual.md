@@ -730,7 +730,10 @@ The functions of a `State` take it, with these differences:
 - `entanglement_entropy` and `entanglement_spectrum` of a pure state come from the covariance when
   the reduced state is Gaussian, a definite parity, and fermions or qubits only at an end of the
   chain, `EntanglementSpectrum(cut, n)` taking then the `n` largest values at any size; otherwise
-  from the dense reduced density matrix; those of the operator space of a mixed state are refused,
+  from the dense reduced density matrix, which `reduced_density_matrix` builds from the covariance on
+  these sites, from the moments for a superposition (a time of order 8^(m+1) for m modes and the
+  ancilla), and element by element on the others; those of the operator space of a mixed state are
+  refused,
   `von_neumann_entropy` of a part is not;
 - `⊗`, `inner`, `fidelity`, `partial_trace` and `permute_sites` are refused with a message;
 - `State(g)` converts it through its vector, up to 16 modes, or its density matrix, up to

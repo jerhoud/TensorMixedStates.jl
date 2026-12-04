@@ -3,7 +3,8 @@
 # A state of one component, whose phase is not observable, keeps its covariance only.
 
 import .GaussianKernels: GaussianSum, PureGaussian, LogComplex, evolve!, fix!, relink!, norm2, apply_monomial,
-                         cross_term, describe, overlap, fock_state, logpfaffian, expect_monomial, fock_density
+                         cross_term, describe, overlap, fock_state, logpfaffian, expect_monomial, fock_density,
+                         moment_density
 
 export GaussianState
 
@@ -575,8 +576,69 @@ function kron_indices(dims::Vector{Int})
     out
 end
 
-# ρ_A[a, b] = ⟨|b⟩⟨a|⟩, |b⟩⟨a| an operator on the sites given by its matrix and placed, its
-# Jordan-Wigner strings laid by `lower`, so that tr(ρ_A matrix(op)) = ⟨op⟩ as for a State
+# the sites `kept` in the order of the modes, and whether their reduced state is that of their modes with the
+# ancilla before them (fermionic sites, any of them; the first qubits of a system of qubits) or after them (its
+# last qubits, the strings of their Majoranas running over the others); nothing otherwise
+function modes_of_sites(state::GaussianState, kept)
+    layout, order = state.layout, state.layout.order
+    kept = sort(unique(kept); by = k -> layout.first[k])
+    fermions = all(!isnothing(fermion_species(state.system[k])) for k in order)
+    qubits = all(isnothing(fermion_species(state.system[k])) for k in order)
+    if fermions || (qubits && kept == order[1:length(kept)])
+        return kept, true
+    elseif qubits && kept == order[end-length(kept)+1:end]
+        return kept, false
+    end
+    return nothing
+end
+
+# the indices in the covariance of the Majoranas of the sites ks, the ancilla first
+site_majoranas(layout::MajoranaLayout, ks) =
+    reduce(vcat, [layout.first[k] .+ (0:length(layout.majoranas[k])-1) .+ 2 for k in ks]; init = Int[])
+
+# refuse beyond max_dense elements the matrices built for the reduced state of the sites `kept`, of twice its
+# dimension when a pure state takes it through the ancilla (`modes_density`)
+function check_reduced(state::GaussianState, kept, max_dense::Union{Nothing, Int};
+                       what::String = "the reduced density matrix of $(length(kept)) sites", settable::Bool = true)
+    d = prod((float(dim(state.system[k])) for k in kept); init = 1.0)
+    if representation(state) === Mixed || isnothing(modes_of_sites(state, kept))
+        check_elements(d^2, what, max_dense; settable)
+    else
+        check_elements(4d^2, what * ", with the ancilla of the backend,", max_dense; settable)
+    end
+end
+
+# ⟨γ_β⟩ for distinct indices β in any order: that of β sorted, signed by the parity of the permutation
+function unsorted_monomial(state::GaussianState{<:Ket}, β::Vector{Int})
+    p = sortperm(β)
+    inversions = count(p[i] > p[j] for i in eachindex(p) for j in i+1:lastindex(p))
+    v = sum_monomial(state, β[p])
+    isodd(inversions) ? -v : v
+end
+
+# the reduced state of the sites `kept`, in the order of the modes, on the Fock states of their modes, the first the
+# most significant. Ψ = |0⟩ψ_even + i|1⟩ψ_odd gives ρ̃, the Gaussian reduced state of the ancilla and the modes
+# (from its moments for several components), and ψ = √2⟨φ|Ψ, φ = (|0⟩ + i|1⟩)/√2, gives ρ = 2⟨φ|ρ̃|φ⟩. For the last
+# qubits the ancilla is moved after them, Ψ' = ψ_even|0⟩ - iψ_odd|1⟩ (its string runs over the odd ψ_odd), and
+# φ' = (|0⟩ - i|1⟩)/√2.
+function modes_density(state::GaussianState{<:Ket}, kept::Vector{Int}, ancilla_first::Bool)
+    idx = site_majoranas(state.layout, kept)
+    sub = ancilla_first ? [1; 2; idx] : [idx; 1; 2]
+    ρ = isnothing(state.sum) ? fock_density(state.cov[sub, sub]) :
+        moment_density(α -> unsorted_monomial(state, sub[α]), length(sub) ÷ 2)
+    N = size(ρ, 1) ÷ 2
+    a, b = ancilla_first ? (1:N, N+1:2N) : (1:2:2N, 2:2:2N)
+    s = ancilla_first ? im : -im
+    ρ[a, a] + ρ[b, b] + s * (ρ[a, b] - ρ[b, a])
+end
+
+# a mixed state, its ancilla empty and its odd moments zero: the Gaussian state of the modes
+modes_density(state::GaussianState{Mixed}, kept::Vector{Int}, ::Bool) =
+    fock_density(state.cov[site_majoranas(state.layout, kept), site_majoranas(state.layout, kept)])
+
+# from the covariance where the reduced state is that of the modes of the sites (`modes_of_sites`), otherwise
+# ρ_A[a, b] = ⟨|b⟩⟨a|⟩, |b⟩⟨a| an operator on the sites given by its matrix and placed, its Jordan-Wigner strings
+# laid by `lower`, so that tr(ρ_A matrix(op)) = ⟨op⟩ as for a State
 function reduced_density_matrix(state::GaussianState, positions::AbstractVector{Int};
                                 max_dense::Union{Nothing, Int} = dense_bound(state))
     check_positions(state, positions, "reduced_density_matrix")
@@ -586,6 +648,11 @@ function reduced_density_matrix(state::GaussianState, positions::AbstractVector{
     end
     kept = collect(positions)
     check_reduced(state, kept, max_dense)
+    part = modes_of_sites(state, kept)
+    if !isnothing(part)
+        nonzero_trace(state, "reduced_density_matrix")
+        return in_site_bases(state, part[1], modes_density(state, part...))
+    end
     system = weaken(state.system, ())
     dims = [dim(system[k]) for k in kept]
     basis = kron_indices(dims)
@@ -621,24 +688,40 @@ end
 # state is the Gaussian one of these modes: a definite parity, and fermionic sites, or qubits only, the first or
 # the last ones; nothing otherwise
 function mode_spectrum(state::GaussianState, positions::AbstractVector{Int})
-    layout, order = state.layout, state.layout.order
-    kept = sort(unique(positions); by = k -> layout.first[k])
-    fermions = all(!isnothing(fermion_species(state.system[k])) for k in order)
-    qubits = all(isnothing(fermion_species(state.system[k])) for k in order)
-    ends = kept == order[1:length(kept)] || kept == order[end-length(kept)+1:end]
-    if !(definite(state) && (fermions || (qubits && ends)))
+    part = modes_of_sites(state, positions)
+    if !definite(state) || isnothing(part)
         return nothing
     end
-    majoranas = reduce(vcat, [layout.first[k] .+ (0:length(layout.majoranas[k])-1) .+ 2 for k in kept]; init = Int[])
+    majoranas = site_majoranas(state.layout, part[1])
     ν = eigvals(Hermitian(im * state.cov[majoranas, majoranas]))
     return ν[length(ν)÷2+1:end]
 end
 
 # the positions of the side of the cut with fewer modes, whose spectrum has fewer values and the same nonzero ones
+# (`cut_density`); those before the cut for a state of no definite parity of fermions and qubits, whose modes are
+# grouped by species, so that the sites after the cut are not the last modes
 function smaller_side(state::GaussianState, cut::Int)
     n = length(state.system.sites)
     modes(ks) = sum((length(state.layout.majoranas[k]) for k in ks); init = 0)
-    return modes(1:cut) <= modes(cut+1:n) ? collect(1:cut) : collect(cut+1:n)
+    kinds = unique(isnothing(fermion_species(s)) for s in state.system.sites)
+    if (length(kinds) > 1 && !definite(state)) || modes(1:cut) <= modes(cut+1:n)
+        return collect(1:cut)
+    end
+    return collect(cut+1:n)
+end
+
+# the dense reduced state of the side of the cut, whose spectrum is that of the cut: its reduced density matrix,
+# but for the sites after the cut of fermions in a state of no definite parity, whose fermionic reduced state takes
+# the parity of the fermions before on its odd elements; for them, the reduced state of the tensor product of
+# Jordan-Wigner, through the ancilla after their modes (`modes_density`), on the Fock states of the modes
+function cut_density(state::GaussianState{<:Ket}, side::Vector{Int})
+    after = !isempty(side) && first(side) > 1
+    fermions = all(!isnothing(fermion_species(s)) for s in state.system.sites)
+    if after && fermions && !definite(state)
+        nonzero_trace(state, "entanglement_spectrum")
+        return modes_density(state, side, false)
+    end
+    return reduced_density_matrix(state, side; max_dense = nothing)
 end
 
 cut_mode_spectrum(state::GaussianState, cut::Int) = mode_spectrum(state, smaller_side(state, cut))
@@ -648,18 +731,19 @@ cut_mode_spectrum(state::GaussianState, cut::Int) = mode_spectrum(state, smaller
 
 as for a `State`, of a pure state: the products of (1 ± ν)/2 over the modes of the side of the cut with fewer of
 them, ±iν the eigenvalues of their covariance, when their reduced state is Gaussian (see `von_neumann_entropy`),
-otherwise the eigenvalues of `reduced_density_matrix`; refused beyond `TensorMixedStates.dense_elements[]`
-values, where `EntanglementSpectrum(cut, n)` measures the n largest.
+otherwise the eigenvalues of its dense reduced state, a matrix of twice the dimension of that side with the
+ancilla, the side before the cut for a state of no definite parity of fermions and qubits; refused beyond
+`TensorMixedStates.dense_elements[]` values or elements of that matrix, where `EntanglementSpectrum(cut, n)`
+measures the n largest values of a Gaussian reduced state.
 """
 function entanglement_spectrum(state::GaussianState{<:Ket}, cut::Int)
     check_cut(length(state.system.sites), cut)
     ν = cut_mode_spectrum(state, cut)
     if isnothing(ν)
         side = smaller_side(state, cut)
-        d = prod(float(dim(state.system[k])) for k in side)
-        check_elements(d^2, "the reduced density matrix of a state whose reduced state is not Gaussian",
-                       dense_bound(state); settable = false)
-        λ = eigvals(Hermitian(reduced_density_matrix(state, side; max_dense = nothing)))
+        check_reduced(state, side, dense_bound(state); settable = false,
+                      what = "the reduced density matrix of a state whose reduced state is not Gaussian")
+        λ = eigvals(Hermitian(cut_density(state, side)))
         return sort(λ; rev = true) / sum(λ)
     end
     check_elements(2.0^length(ν), "the entanglement spectrum", dense_bound(state); settable = false,
@@ -698,9 +782,14 @@ function spectrum_head(state::GaussianState{<:Ket}, cut::Int, n::Int)
     return values
 end
 
+# that of the side of `smaller_side`, by its covariance when its reduced state is Gaussian, else by the spectrum
 function entanglement_entropy(state::GaussianState{<:Ket}, cut::Int)
     check_cut(length(state.system.sites), cut)
-    von_neumann_entropy(state, 1:cut)
+    side = smaller_side(state, cut)
+    if isnothing(mode_spectrum(state, side))
+        return shannon_entropy(entanglement_spectrum(state, cut))
+    end
+    von_neumann_entropy(state, side)
 end
 
 entanglement_entropy(::GaussianState{Mixed}, cut::Int) =
@@ -772,24 +861,33 @@ end
 # (`fock_density`, the empty ancilla left out), its indices carried to the occupations of the sites as in
 # `physical_vector`, then to the bases of the sites on both sides
 function physical_matrix(state::GaussianState{Mixed})
-    system, layout = state.system, state.layout
-    dims = [dim(s) for s in system.sites]
-    n, m = length(dims), layout.count ÷ 2
     # the ancilla held empty by every operation, up to rounding (4.5e-16 measured after a purification)
     M = state.cov
     if abs(M[1, 2] - 1) > 1e-10 || maximum(abs, M[1:2, 3:end]; init = 0.0) > 1e-10
         error("the ancilla of this mixed Gaussian state is not empty, which no operation should leave: " *
               "please report it")
     end
-    ρ = fock_density(M[3:end, 3:end])
+    in_site_bases(state, state.layout.order, fock_density(M[3:end, 3:end]))
+end
+
+# ρ on the Fock states of the modes of the sites `kept`, in the order of the modes, the first the most significant,
+# carried to the bases of these sites, taken in increasing order as kron takes them: the indices of ρ to the
+# occupations of the sites as in `physical_vector`, then to their bases on both sides
+function in_site_bases(state::GaussianState, kept::Vector{Int}, ρ::AbstractMatrix)
+    layout = state.layout
+    sites = sort(kept)
+    n = length(sites)
+    dims = [dim(state.system[k]) for k in sites]
+    slot = Dict(k => s for (s, k) in enumerate(sites))
+    m = trailing_zeros(size(ρ, 1))
     place = Vector{CartesianIndex{n}}(undef, 2^m)
     for i in 1:2^m
         x = [((i - 1) >> (m - j)) & 1 == 1 for j in 1:m]
         occupations = zeros(Int, n)
         pos = 1
-        for k in layout.order
+        for k in kept
             q = length(layout.majoranas[k]) ÷ 2
-            occupations[k] = sum(x[pos + r - 1] << (r - 1) for r in 1:q) + 1
+            occupations[slot[k]] = sum(x[pos + r - 1] << (r - 1) for r in 1:q) + 1
             pos += q
         end
         place[i] = CartesianIndex(occupations...)
@@ -798,9 +896,9 @@ function physical_matrix(state::GaussianState{Mixed})
     for i in 1:2^m, j in 1:2^m
         a[place[i], place[j]] = ρ[i, j]
     end
-    for k in 1:n
-        B = occupation_basis(layout, k)
-        a = on_axis(on_axis(a, k, B), n + k, conj(B))
+    for s in 1:n
+        B = occupation_basis(layout, sites[s])
+        a = on_axis(on_axis(a, s, B), n + s, conj(B))
     end
     reshape(permutedims(a, [n:-1:1; 2n:-1:n+1]), prod(dims), prod(dims))
 end

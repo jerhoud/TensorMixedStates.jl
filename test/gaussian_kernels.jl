@@ -101,6 +101,14 @@ end
             @test dense_majorana(b, dense_fock(x)) ≈ coef .* dense_fock(y)
         end
     end
+    # a density matrix from its moments: a mixture of two even states, against the dense one
+    for n in 1:4
+        ψ1 = dense_gaussian(zeros(Bool, n), gk_rng)
+        ψ2 = dense_gaussian(n == 1 ? [false] : vcat(true, true, falses(n - 2)), gk_rng)
+        ρ = 0.7 * ψ1 * ψ1' + 0.3 * ψ2 * ψ2'
+        value(α) = 0.7 * dot(ψ1, dense_monomial(α, ψ1)) + 0.3 * dot(ψ2, dense_monomial(α, ψ2))
+        @test moment_density(value, n) ≈ ρ atol = 1e-14
+    end
 end
 
 @testset "supports and descriptions" begin

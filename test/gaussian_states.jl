@@ -100,8 +100,36 @@ gs_entropy(ρ) = (λ = max.(eigvals(Hermitian(ρ)), 0); -sum(x * log(x) for x in
             @test von_neumann_entropy(g, kept) ≈ gs_entropy(ρ) atol = 1e-10
         end
         for cut in 1:n
-            @test entanglement_entropy(g, cut) ≈ gs_entropy(gs_partial(sys, ψ, 1:cut)) atol = 1e-10
+            ρ = gs_partial(sys, ψ, 1:cut)
+            @test entanglement_entropy(g, cut) ≈ gs_entropy(ρ) atol = 1e-10
+            # the spectrum of the cut, against the sites before it
+            a, b = entanglement_spectrum(g, cut), sort(eigvals(Hermitian(ρ)); rev = true)
+            l = min(length(a), length(b))
+            @test a[1:l] ≈ b[1:l] atol = 1e-10
+            @test sum(a[l+1:end]; init = 0.0) + sum(b[l+1:end]; init = 0.0) < 1e-10
         end
+    end
+    # the side after the cut for fermions of no definite parity (through the ancilla after its modes), the side
+    # before it for fermions and qubits
+    TS = TensorMixedStates
+    gf, _ = gs_random(System(5, Fermion()); definite = false)
+    gm, _ = gs_random(System([Fermion(), Qubit(), Fermion(), Qubit()]); definite = false)
+    @test TS.smaller_side(gf, 4) == [5] && TS.smaller_side(gm, 3) == [1, 2, 3]
+    # a trajectory occupied along X, gates and a jump, against ExactState: reduced states at both ends, spectra
+    sys = System(5, Qubit())
+    steps = [[exp(-0.4im * (Z ⊗ Z))(j, j + 1) for j in 1:4]; [exp(-0.5im * X)(j) for j in 1:5]; Z(3);
+             exp(-0.3im * (Y ⊗ Y))(2, 3)]
+    g = foldl((x, a) -> apply(a, x), steps; init = TS.GaussianState(State{Trajectory}(sys, "Dn"); axes = :X))
+    e = foldl((x, a) -> apply(a, x), steps; init = TS.ExactState(State{Trajectory}(sys, "Dn")))
+    @test !TS.definite(g)
+    for kept in ([1, 2], [4, 5], [1, 2, 3, 4, 5])
+        @test reduced_density_matrix(g, kept) ≈ reduced_density_matrix(e, kept) atol = 1e-12
+    end
+    for cut in 1:4
+        a, b = entanglement_spectrum(g, cut), entanglement_spectrum(e, cut)
+        l = min(length(a), length(b))
+        @test a[1:l] ≈ b[1:l] atol = 1e-12
+        @test entanglement_entropy(g, cut) ≈ entanglement_entropy(e, cut) atol = 1e-10
     end
 end
 
@@ -386,6 +414,16 @@ end
         @test TensorMixedStates.trace(g) ≈ real(dot(ψ, ψ)) rtol = 1e-10
     end
     @test TensorMixedStates.ncomponents(g) == 8
+    # reduced states from the moments, the last qubits with the ancilla after them; the ancilla in the bound
+    for kept in ([1], [1, 2], [3, 4], [4], [1, 2, 3, 4])
+        @test reduced_density_matrix(g, kept) ≈ gs_partial(sys, ψ, kept) atol = 1e-12
+    end
+    @test_throws "with the ancilla" reduced_density_matrix(g, [1, 2]; max_dense = 32)
+    for cut in 1:3
+        a, b = entanglement_spectrum(g, cut), sort(eigvals(Hermitian(gs_partial(sys, ψ, 1:cut))); rev = true)
+        l = min(length(a), length(b))
+        @test a[1:l] ≈ b[1:l] atol = 1e-10
+    end
     # an evolution of a superposition, its files, its conversion to State
     Hxy = sum(X(j) * X(j + 1) + Y(j) * Y(j + 1) for j in 1:3) + 0.4 * Z(2)
     Hd = sum(gc_op(sys, X, j) * gc_op(sys, X, j + 1) + gc_op(sys, Y, j) * gc_op(sys, Y, j + 1) for j in 1:3) + 0.4 * gc_op(sys, Z, 2)
@@ -409,6 +447,15 @@ end
     g = apply(Nupdn(2) + 0.3 * dag(C)(1) * C(3), g)
     ψ = (gc_op(sys, Nupdn, 2) + 0.3 * gc_op(sys, dag(C), 1) * gc_op(sys, C, 3)) * ψ
     @test gs_same(g, ψ, sys)
+    @test TensorMixedStates.ncomponents(g) > 1
+    for kept in ([1, 3], [2], [2, 3], [1, 2, 3])
+        @test reduced_density_matrix(g, kept) ≈ gs_partial(sys, ψ, kept) atol = 1e-12
+    end
+    for cut in 1:2
+        a, b = entanglement_spectrum(g, cut), sort(eigvals(Hermitian(gs_partial(sys, ψ, 1:cut))); rev = true)
+        l = min(length(a), length(b))
+        @test a[1:l] ≈ b[1:l] atol = 1e-10
+    end
     # max_terms: beyond, a clear refusal
     sys = System([Qubit() for _ in 1:4])
     g = TensorMixedStates.GaussianState(State{Pure}(sys, "Up"); max_terms = 4)
@@ -1022,7 +1069,7 @@ end
         @test g isa TS.GaussianState{Mixed} && near(g, e, obs)
         g, e = applied(gates, g), applied(gates, e)
         @test near(g, e, obs; atol = 1e-10)
-        for kept in ([1, 2], [2, 3], [1, 3], [2, 4], [1, 2, 3, 4])
+        for kept in ([1, 2], [2, 3], [1, 3], [2, 4], [3, 4], [1, 2, 3, 4])
             @test TS.reduced_density_matrix(g, kept) ≈ TS.reduced_density_matrix(e, kept) atol = 1e-10
             @test von_neumann_entropy(g, kept) ≈ von_neumann_entropy(e, kept) atol = 1e-10
         end
@@ -1530,6 +1577,14 @@ end
     # a reduced state that is not Gaussian, too large for the dense: refused with the bound to raise
     x60 = apply(exp(-0.3im * (X ⊗ X + Y ⊗ Y))(30, 31), GaussianState{Pure}(System(60, Qubit()), "X+"))
     @test_throws "dense_elements" TS.spectrum_head(x60, 30, 4)
+    @test_throws "dense_elements" entanglement_entropy(x60, 30)
+    # fermions of no definite parity: a cut near the right end from the sites after it, against ExactState
+    f14 = System(14, Fermion())
+    st = [isodd(j) ? [0.6, 0.8] : [1.0, 0.0] for j in 1:14]
+    hops = prod(exp(-0.3im * (dag(C) ⊗ C + dag(dag(C) ⊗ C)))(j, j + 1) for j in 1:13)
+    g14, e14 = apply(hops, GaussianState{Pure}(f14, st)), apply(hops, ExactState{Pure}(f14, st))
+    @test entanglement_spectrum(g14, 13) ≈ entanglement_spectrum(e14, 13)[1:2] atol = 1e-12
+    @test entanglement_entropy(g14, 13) ≈ entanglement_entropy(e14, 13) atol = 1e-10
     @test only(values(Dict(measure(g, [EntanglementSpectrum(1, 4)])))) ≈ [entanglement_spectrum(g, 1); 0; 0]
 end
 
