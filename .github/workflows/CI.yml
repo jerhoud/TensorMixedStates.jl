@@ -12,6 +12,9 @@ concurrency:
   # Cancel intermediate builds: only if it is a pull request build.
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+env:
+  # the summary of the tests gives the time of each testset, to see which one a slower job spends it in
+  TMS_TESTSET_TIMES: true
 jobs:
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }} - ${{ matrix.arch }}${{ matrix.threads && format(' - {0} threads', matrix.threads) || '' }} - ${{ github.event_name }}

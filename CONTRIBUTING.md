@@ -194,6 +194,9 @@ The whole suite takes a while, so while you work run only the groups your change
 julia --project=. -e 'using Pkg; Pkg.test(test_args = ["observables", "sites"])'
 ```
 
+Set `TMS_TESTSET_TIMES=true` in the environment to have the summary list the testsets of each
+group with the time of each, as CI does.
+
 Set `TMS_SKIP_PRECOMPILE_WORKLOAD=true` in the environment to skip the precompilation
 workload of `src/Precompile.jl`. That workload exists to make the first call fast for users,
 and it costs a great deal of time when you are loading or testing the package over and over.
