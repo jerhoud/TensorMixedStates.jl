@@ -630,9 +630,9 @@ A whole program runs on it with `SimData(backend = ExactState)`: each `CreateSta
 state an `ExactState`, which the phases and the measurements then act on as on a `State`, and
 the log notes the options of a phase that only an MPS uses. One phase does it with
 `backend = ExactState` in `CreateState`, `ConvertState` or `LoadState`, and
-`ConvertState{R}(backend = State)` comes back to an MPS. `Backend(ExactState; max_dense = …)` gives the backend its options. Outside a simulation,
-`ExactState{R}(system, states)` takes the descriptions of `State{R}`, and `ExactState(ψ)` and
-`State(e)` convert a state either way:
+`ConvertState{R}(backend = State)` comes back to an MPS; `Backend(ExactState; max_dense = …)`
+gives the backend its options. Outside a simulation, `ExactState{R}(system, states)` takes the
+descriptions of `State{R}`, and `ExactState(ψ)` and `State(e)` convert a state either way:
 
 ```@example manual
 myexact = ExactState{Pure}(System(4, Qubit()), "+")
@@ -687,7 +687,9 @@ fermions, electrons and qubits.
 
 It starts from a product state: `GaussianState{R}(system, states)` takes the descriptions of
 `State{R}`, `GaussianState(ψ)` converts a product `State`, and `SimData(backend = GaussianState)`
-runs a whole program on it, as for an `ExactState`. It does exactly:
+runs a whole program on it, as for an `ExactState`. A mixed state starts on each site from a
+Gaussian state of its modes commuting with their parity: `"FullyMixed"`, mixtures of occupations,
+or on a site of one mode any state commuting with its parity. It does exactly:
 
 - for a pure state or a trajectory, the evolution under ``-iH`` or ``-iH(t)`` with ``H`` quadratic,
   the gates ``e^A`` with ``A`` quadratic, `ground_state` and `thermalize` of a quadratic ``H``;
@@ -696,10 +698,13 @@ runs a whole program on it, as for an `ExactState`. It does exactly:
 - the measurements of any operator, the entropies, `sample` and the projections;
 - for a trajectory, the dissipators whose effective operator ``-iH - \frac{1}{2}\sum L^\dagger L``
   is quadratic, with jumps that keep it Gaussian: gates, projectors on occupations and linear
-  operators;
-- for a mixed state, of one component, the evolution under a Lindbladian of quadratic ``H`` and
-  linear jumps, its `steady_state`, `thermalize`, the channels ``e^L`` such as
-  `amplitude_damping_channel`, and the linear operators.
+  operators, the trajectory being of one component when that operator is not unitary;
+- for a mixed state, of one component, the evolution under a Lindbladian of quadratic ``H``
+  and linear jumps (`C` and `dag(C)` of fermions placed before any qubit, `Sm` and `Sp` of the
+  first or the last qubit of a system of qubits along `:Z`), its `steady_state`, the evolution
+  under ``-iH(t)`` without dissipators, `thermalize`, the channels ``e^L`` such as
+  `amplitude_damping_channel`, the Gaussian unitaries, the products of Majoranas, the projectors
+  on occupations and the linear operators.
 
 The steady state of a chain of 100 free fermions between two baths:
 
@@ -727,14 +732,15 @@ The functions of a `State` take it, with these differences:
 
 - `limits`, `mpo_limits` and `algo` are accepted and have no use;
 - `maxlinkdim` is that of an MPS holding the whole space, a `Float64` beyond `typemax(Int)`;
-- `entanglement_entropy` and `entanglement_spectrum` of a pure state come from the covariance when
-  the reduced state is Gaussian, a definite parity, and fermions or qubits only at an end of the
-  chain, `EntanglementSpectrum(cut, n)` taking then the `n` largest values at any size; otherwise
-  from the dense reduced density matrix, which `reduced_density_matrix` builds from the covariance on
-  these sites, from the moments for a superposition (a time of order 8^(m+1) for m modes and the
-  ancilla), and element by element on the others; those of the operator space of a mixed state are
-  refused,
-  `von_neumann_entropy` of a part is not;
+- `entanglement_entropy`, `entanglement_spectrum` and `von_neumann_entropy` of a pure state come
+  from the covariance when the reduced state is Gaussian: the state has a definite parity, and the
+  system holds fermions only, or qubits only with the part at an end of the chain;
+  `EntanglementSpectrum(cut, n)` then takes the `n` largest values at any size. Otherwise they come
+  from the dense matrix of `reduced_density_matrix`, built on those systems from the covariance, or
+  from the moments for a superposition in a time of order 8^(m+1) for a part of m modes, and
+  element by element on the others. On a mixed state, `entanglement_entropy` and
+  `entanglement_spectrum`, those of the operator space, are refused, and `von_neumann_entropy` of
+  a part is not;
 - `⊗`, `inner`, `fidelity`, `partial_trace` and `permute_sites` are refused with a message;
 - `State(g)` converts it through its vector, up to 16 modes, or its density matrix, up to
   `TensorMixedStates.dense_elements[]` elements.

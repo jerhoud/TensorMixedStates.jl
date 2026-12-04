@@ -12,26 +12,19 @@ export GaussianState
     GaussianState(state::State{R}; axes = :Z, max_terms = 64, limits = Limits())
     GaussianState{R}(system, states; axes = :Z, max_terms = 64, rng)
 
-the product state `state`, pure, a trajectory or mixed (`R = Pure`, `Trajectory` or `Mixed`), held exactly as a
-fermionic Gaussian state, on fermionic sites and sites of dimension 2 (qubits); `limits` is without
-use. A state that is not a product, an MPS of link dimension above 1, is refused. A trajectory evolves
-under dissipators whose effective operator -iH - (1/2) Σ L†L is quadratic; when it is not unitary, the
-trajectory is of one component and its jumps keep it Gaussian: gates exp(A) of quadratic A, projectors on
-occupations, linear operators (`C`, `dag(C)`, `Sp`, `Sm`). A mixed state is on each site a Gaussian state
-of its modes, which commutes with their parity (`"FullyMixed"`, mixtures of occupations; on a site of
-one mode any state that commutes with its parity), of one component; it takes Gaussian unitaries, products
-of Majoranas, projectors on occupations, linear operators and channels exp(L), see `apply`, converts to a
-`State` through its density matrix, and evolves under a constant Lindbladian, -iH with H quadratic and
-dissipators of operators linear in its Majoranas (`C`, `dag(C)` of fermions placed before any qubit, `Sm` and
-`Sp` of the first or the last qubit of a system of qubits along `:Z`), exactly, with its `steady_state`, and
-under -iH(t) without dissipators as a pure state does; `thermalize` takes it to e^{-βH/2} ρ e^{-βH/2}, exactly.
-Experimental: it may change in a version 2.x.
+the product state `state`, pure, a trajectory or mixed (`R = Pure`, `Trajectory` or `Mixed`), held
+exactly as a fermionic Gaussian state, on fermionic sites and qubits; an MPS of link dimension above 1 is
+refused. What it evolves, applies and measures exactly, and what it refuses, is in the manual, see
+[Gaussian states](@ref manual-gaussian-states). Experimental: it may change in a version 2.x.
 
 - `axes`: the Pauli `:X`, `:Y` or `:Z` along which the qubits are occupied, one for all, a vector of
   one per site (`nothing` on the others) or a `Dict` from sites to Paulis
 - `max_terms`: the largest number of Gaussian components of the state, which operators that are not
   Gaussian multiply (default 64); a measurement of K components keeps K(K-1)/2 matrices of the size
   of the covariance
+- `limits`: without use
+
+# Examples
 
     CreateState(…; backend = GaussianState)
     CreateState(GaussianState(State{Pure}(System(4, Qubit()), "X+"); axes = :X))

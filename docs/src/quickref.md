@@ -40,7 +40,7 @@ t = State{Trajectory}(sys, "FullyMixed"; rng)      # one quantum trajectory, a p
 ψ2 = ψ ⊗ State{Pure}(System(2, Qubit()), "Up")     # on sys ⊗ System(2, Qubit()), 12 sites
 ψ3 = permute_sites(ψ2, p)                          # site k moved to position p[k]
 e = ExactState{Pure}(System(4, Qubit()), "Up")     # held whole, without truncation; ExactState(ψ)
-g = GaussianState{Pure}(System(100, Fermion()), "Occ")  # free fermions or qubits, exact at any size
+g = GaussianState{Pure}(System(100, Fermion()), "Occ")  # free fermions or qubits, exact, hundreds of sites
 ```
 
 A local state is a name of the site (`"Up"`, `"Dn"`, `"+"`, `"0"`, `"1"` on a qubit), a vector,

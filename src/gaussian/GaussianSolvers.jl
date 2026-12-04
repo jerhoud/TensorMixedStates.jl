@@ -314,8 +314,11 @@ ket_evolver(state::GaussianState{Trajectory}, terms::AbstractVector, ::Limits;
 # the evolver of the state under the terms, see `GaussianEvolver`
 function gaussian_evolver(state::GaussianState, terms::AbstractVector, duration::Union{Nothing, Number}; lossy::Bool)
     ops, fs = split_terms(terms)
-    if !all(op -> op isa IndexedOp{IsOperator}, ops)
-        throw(ArgumentError("the Gaussian backend evolves a pure state under an operator, -iH"))
+    k = findfirst(op -> !(op isa IndexedOp{IsOperator}), ops)
+    if !isnothing(k)
+        throw(ArgumentError("the Gaussian backend evolves a pure state or a trajectory under operators, as " *
+                            "-im * H, and $(obs_name(ops[k])) is not one: give the operator K of a generator " *
+                            "ρ ↦ Kρ + ρK†"))
     end
     system = state.system
     even = even_states(state)
@@ -456,7 +459,8 @@ function in_sectors(state::GaussianState{<:Ket})
     K = length(comps)
     if K > state.max_terms
         throw(ArgumentError("the sectors of the parity would give the state $K Gaussian components, above " *
-                            "max_terms = $(state.max_terms): raise it with GaussianState(…; max_terms)"))
+                            "max_terms = $(state.max_terms): raise it with Backend(GaussianState; max_terms) " *
+                            "or GaussianState(…; max_terms)"))
     end
     GaussianSum(comps, coefs, Random.Xoshiro(reference_seed)), parities
 end
@@ -1047,7 +1051,9 @@ end
 import .GaussianKernels: occupation_probability, project_covariance!, MajoranaPoly
 
 applied_poly(::GaussianState{Mixed}, ::MajoranaPoly; cause::String = "the operator") =
-    throw(ArgumentError("$cause is not Gaussian on a mixed state of the Gaussian backend"))
+    throw(ArgumentError("$cause is not Gaussian on a mixed state of the Gaussian backend: measure " *
+                        "occupations, N of a fermion or a qubit along its axis, or draw trajectories, " *
+                        "CreateState{Trajectory}"))
 
 # the modes and occupations of an operator that is λ times a product of projectors on the occupations of
 # modes, Π_m (1/2 + σ_m (i/2) γ_{2m-1}γ_{2m}), σ_m = 1 for occupied (-iγγ = 1 - 2n), as (m => occupied, λ);
