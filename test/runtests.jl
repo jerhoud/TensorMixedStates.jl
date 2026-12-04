@@ -37,16 +37,16 @@ end
 # most of it when the precompilation workload is skipped
 Base.cumulative_compile_timing(true)
 
-# one testset per group, which the summary shows as one line, unfolded by Test when one of
-# its tests fails; a line as each group starts and ends shows the progress of a long run, a
-# failure printed between those of its group
+# one testset per group, which the summary unfolds into its testsets with the time of each;
+# a line as each group starts and ends shows the progress of a long run, a failure printed
+# between those of its group
 @testset verbose=true "TensorMixedStates.jl" begin
     for (k, g) in enumerate(selected)
         label = "[$k/$(length(selected))] $g"
         println(label)
         flush(stdout)
         t, c = time(), first(Base.cumulative_compile_time_ns())
-        @testset "$g" begin
+        @testset verbose=true "$g" begin
             include("$g.jl")
         end
         compiling = (first(Base.cumulative_compile_time_ns()) - c) / 1e9
