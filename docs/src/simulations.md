@@ -113,6 +113,7 @@ sim_data(n, gamma, step) = SimData(
             time_step = step,
             algo = Tdvp(),
             evolver = -im*hamiltonian(n) + dissipators(n, gamma),
+            # the cutoff of the article (examples/article), below the default 1e-26
             limits = Limits(cutoff = 1e-30, maxdim = 100),
             measurements = [
                 "density.dat" => N,
@@ -342,12 +343,12 @@ only the slow searches reach for instance, averages those that have it. The samp
 must have the same time, but for rounding, and the same columns, and a value that is not a
 number cannot be averaged. A row written before the samples is shared by all, and written with
 no error, no deviation and no skewness. A measurement written averaged or for each sample
-cannot be named `sample`, `weight` or `trajectory`, which the samples write or will, and one
-written averaged cannot have a column named `N`, `N_eff` or beginning with `err(`, `std(` or
-`skew(`, which the averages write. The means and deviations are updated sample after sample by
-the algorithm of West (1979), each value shifted by its value in the first sample (Chan, Golub
-and LeVeque 1983), accurate even when the deviation is small against the mean, and the third
-moments by the formulas of Pébay et al. (2016).
+cannot be named `sample` or `log_weight`, which the samples write, nor `weight` or `trajectory`,
+kept for them, and one written averaged cannot have a column named `N`, `N_eff` or beginning
+with `err(`, `std(` or `skew(`, which the averages write. The means and deviations are updated
+sample after sample by the algorithm of West (1979), each value shifted by its value in the
+first sample (Chan, Golub and LeVeque 1983), accurate even when the deviation is small against
+the mean, and the third moments by the formulas of Pébay et al. (2016).
 
 The interval `c ± 2 err(c)` holds the exact average with a probability of 95 % when the mean of
 the samples is Gaussian. `skew(c)`, ``\sum z^3 / (\sum z^2)^{3/2}`` over the contributions

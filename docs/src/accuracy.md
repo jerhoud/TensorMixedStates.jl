@@ -3,9 +3,9 @@
 ## Choosing them
 
 Three parameters set the error of a result, and the user chooses all three: the truncation of
-the states, `limits`, the time step of an evolution, `nsteps` or `time_step`, and the number of
-sweeps of a search, `Dmrg(; nsweeps)`. No value is right in general; the way to choose them is
-the same everywhere:
+the states, `limits`, the time step of an evolution or of `thermalize`, `nsteps` or
+`time_step`, and the number of sweeps of a search, `Dmrg(; nsweeps)`. No value is right in
+general; the way to choose them is the same everywhere:
 
 1. Start small: a `maxdim` the machine handles in seconds, the default `cutoff`, which only
    drops what rounding leaves, a time step a tenth of the shortest time scale of the evolver,
@@ -24,15 +24,11 @@ see [Conserving a quantity](@ref), makes a given bond dimension cheaper.
 
 ## Checking the accuracy
 
-Three main approximations set the error of a result, and the user chooses all three: the
-truncation of the states, given by `limits`, the time step of an evolution or of
-`thermalize`, and the convergence of a search, the sweeps of its `Dmrg`. A
-result can be trusted once it no longer moves when each of them is improved: larger limits, a
-smaller time step, more sweeps. The measurements taken along a run tell which of them limits
-the accuracy. Two more have defaults: the tolerance of the Krylov method of each local step,
-see `Krylov`, and the truncation `mpo_limits` of the MPO of the operator of a solver, ``L^\dagger
-L`` for `steady_state`, none by default: truncated, a result is that of the truncated operator,
-and the value `steady_state` returns its residual.
+The measurements taken along a run tell which of the three parameters limits the accuracy,
+each in a section below. Two more have defaults: the tolerance of the Krylov method of each
+local step, see `Krylov`, and the truncation `mpo_limits` of the MPO of the operator of a
+solver, ``L^\dagger L`` for `steady_state`, none by default: truncated, a result is that of
+the truncated operator, and the value `steady_state` returns its residual.
 
 ### Truncation
 

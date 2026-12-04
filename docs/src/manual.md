@@ -9,10 +9,12 @@ Depth = 3
 
 This manual presents the objects of TMS one after the other, sites, states, operators, then
 the algorithms and the measurements, with small examples run directly from Julia, and ends
-with how to check the accuracy of the results. The pages
+with the states held without truncation, exact and Gaussian; how to choose and check the
+parameters is the subject of [Choosing and checking the parameters](accuracy.md). The pages
 that follow build on it: [High Level Interface](@ref) shows how to write a whole simulation as
 a list of phases, which writes its results to files and can be stopped and resumed, the way
-most programs are written; [Conserving a quantity](@ref) tells how the conservation of a
+most programs are written; [Quantum trajectories](@ref) draws pure states at random whose
+average is the density matrix; [Conserving a quantity](@ref) tells how the conservation of a
 quantity is declared, what it forbids and what it saves; [Threads and performance](@ref) is for
 when a computation gets large; and [Extending TMS](@ref) is for sites, phases, algorithms and
 representations of one's own. The reference pages give every function in detail.
@@ -448,7 +450,7 @@ An evolver may also depend on time, see [Time dependent evolvers](@ref).
 ### [Noise](@id manual-noise)
 
 Noise acts on a mixed state, either as a channel applied between gates, or as a term of an
-evolver. Three kinds are ready for sites of any type, each as a channel `…_gate(p, …)`, taking
+evolver. Three kinds are ready for sites of any type, each as a channel `…_channel(p, …)`, taking
 place with probability `p`, and as a generator `…_dissipator(γ, …)`, of rate `γ`:
 
 - [`reset_channel`](@ref)`(p, state)` resets a site to `state`, see `Reset`; with `n`,
