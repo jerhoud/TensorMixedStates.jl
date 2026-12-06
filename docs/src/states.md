@@ -63,7 +63,7 @@ bond dimension, as the superpositions and the mixtures of product states, the GH
 states, the states of singlets on pairs of sites, the
 fully mixed state of a sector, from which [`thermalize`](@ref) gives the canonical thermal
 state, the Slater determinants of free fermions, and the Fermi sea
-of a quadratic hamiltonian, on sites of `Fermion` or `Electron`, beside sites of other types if
+of a quadratic Hamiltonian, on sites of `Fermion` or `Electron`, beside sites of other types if
 need be, an impurity for instance. Any other state of which one knows the tensors of an MPS is
 built by `mps_state`, and a state small enough to be written down, by its dense vector or
 density matrix, with `dense_state`, whose vector `Vector` gives back.
@@ -91,8 +91,8 @@ fermi_sea
 
 Two states give the state of their two systems together, `a ⊗ b` on `a.system ⊗ b.system`, the
 sites of `b` after those of `a`, and `permute_sites` moves the sites of a state, which
-interleaves two states made apart: a system and its ancillas, two copies of a state, the two
-chains of a ladder. An operator of the second state is placed on the product by
+interleaves two states made separately: a system and its ancillas, two copies of a state, the
+two chains of a ladder. An operator of the second state is placed on the product by
 `map_sites(k -> k + length(a), op)`, and on the permuted state by `map_sites(k -> p[k], op)`.
 
 ```@docs
