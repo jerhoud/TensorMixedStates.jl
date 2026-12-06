@@ -78,8 +78,8 @@ measure(mystate, ["half_trace" => c -> trace(c.state) / 2, "cos" => c -> cos(2c.
 ```
 
 A list given after the name of a state, `:φ => [Z, (X, X), Purity]`, measures the state of that
-name with all of the above, its measurements named after it, `φ.Z`, `φ.(X, X)` and `φ.Purity`,
-as their columns are:
+name with all of the above, with its measurements named after it, `φ.Z`, `φ.(X, X)` and
+`φ.Purity`, as their columns are:
 
 ```@example measurements
 measure(mystate, [Z(1), :reference => [Z(1), Purity]];
@@ -114,7 +114,7 @@ fermionic: `(X, Y)`, whose diagonal is ``\langle XY \rangle = i \langle Z \rangl
 complex. The imaginary part of the value of a Hermitian operator is dropped, with a warning when
 it is more than rounding, which a density matrix that lost its hermiticity gives; a simulation
 gathers these warnings into one at the end of each phase. `Trace`, `TraceDeviation`, `Overlap`
-and `ReducedDensityMatrix` are complex, the other measurements of the library real, and a
+and `ReducedDensityMatrix` are complex, the other measurements of the library are real, and a
 function of the context gives what it returns.
 
 `expect`, `expect1` and `expect2` give their values by the same rule. With `complex = true`,
@@ -213,10 +213,10 @@ their `measurements`, given as pairs `destination => measurements`. The destinat
   ```
 
 - `Data(name)`: the rows are kept in memory, in the `data` of the `Simulation` that `runTMS`
-  returns, each the time then the pairs `name => value` measured, `row["X(1)"]` reading a value
-  as it was measured, and a cell of it by its column, below, `row["Z(2)"]` for the value `Z`
-  of every site. The rows are also a table, of the package `Tables.jl`, whose columns are
-  those of a text table of the same measurements, below, which `DataFrame(rows)` and
+  returns, each holding the time and then the pairs `name => value` measured; `row["X(1)"]`
+  reads a value as it was measured, and a cell of it by its column, below, `row["Z(2)"]` for the
+  value `Z` of every site. The rows are also a table, of the package `Tables.jl`, whose columns
+  are those of a text table of the same measurements, below, which `DataFrame(rows)` and
   `data_to_frame(rows)` take after `using DataFrames`, and `CSV.write(file, rows)` after
   `using CSV`.
 
