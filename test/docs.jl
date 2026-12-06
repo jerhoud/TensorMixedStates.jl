@@ -24,3 +24,10 @@
         end
     end
 end
+
+@testset "the columns the samples write or reserve are named in the guide" begin
+    page = read(joinpath(pkgdir(TensorMixedStates), "docs", "src", "simulations.md"), String)
+    for c in TensorMixedStates.sample_columns
+        @test occursin("`$c`", page)
+    end
+end
