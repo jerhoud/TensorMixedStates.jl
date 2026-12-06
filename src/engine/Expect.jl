@@ -350,11 +350,12 @@ hermitian_blocks(c::CompactedOp) =
 """
     op_hermitian(c)
 
-whether the operator compacted `c` is Hermitian: by its terms when it keeps them, see
-`is_hermitian`, else by its blocks, see `hermitian_blocks`
+whether the operator compacted `c` is Hermitian: by its terms when they show it, see
+`is_hermitian`, else by its blocks, see `hermitian_blocks`, which see a sum Hermitian only as a
+whole, as projectors given by their matrix, whose terms compacted alone keep channels
 """
 op_hermitian(c::CompactedOp) =
-    isnothing(c.terms) ? hermitian_blocks(c) : is_hermitian(c.system, c.terms, c.norm)
+    (!isnothing(c.terms) && is_hermitian(c.system, c.terms, c.norm)) || hermitian_blocks(c)
 
 """
     PreparedOp(op, plain)
@@ -406,7 +407,8 @@ function prepare_op(system::System, a::IndexedOp{IsOperator})
         if !isnothing(terms)
             zero_part = flux_zero_terms(system, terms)
             if !isnothing(zero_part)
-                hermitian = is_hermitian(plain, terms, sum(term_size, terms; init = 0.0))
+                hermitian = is_hermitian(plain, terms, sum(term_size, terms; init = 0.0)) ||
+                            hermitian_blocks(compacted_op(plain, a))
                 return PreparedOp(from_terms(Pure, system, a, zero_part), false, hermitian)
             end
         end

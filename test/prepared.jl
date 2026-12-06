@@ -236,6 +236,8 @@ end
     h = sum(P2(i, i + 1) for i in 1:n-1)
     a = aklt_state(System(n, Spin(1)); left = "Up", right = "Up")
     @test real(expect(a, h)) ≈ 0 atol = 1e-12
+    # Hermitian as a whole, its terms compacted alone keeping channels: a real value
+    @test expect(a, h) isa Real
     e, _ = ground_state(h, random_state(Pure, System(n, Spin(1)), 8); algo = Dmrg(nsweeps = 10),
                         limits = Limits(maxdim = 30))
     @test e ≈ 0 atol = 1e-10
