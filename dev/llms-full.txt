@@ -2,9 +2,9 @@
 
 The whole library on one page, for a reader who knows quantum mechanics and wants a correct
 computation quickly, a person or an AI. `?name` at the Julia prompt, or `println(@doc name)` in
-a script after `using REPL`, gives the details of any function or type below, that of a site
-type, as `?Qubit`, its states and its operators, and that of an operator, as `?X`, what it is on
-each site type that has it.
+a script after `using REPL`, gives the details of any function or type below; the help of a site
+type, as `?Qubit`, lists its states and its operators, and that of an operator, as `?X`, what it
+is on each site type that has it.
 
 ## Loading
 
@@ -18,8 +18,8 @@ These modules bring short names, as `N` or `H`: a script using them as variables
 it needs, `using .Qubits: Qubit, X, Z`, or writes them qualified after `import .Qubits as Q`, as
 `Q.X(1)`.
 
-Run scripts with `julia --threads=auto script.jl`. The first call of a session compiles, a few
-seconds; the precompiled workload covers the common paths.
+Run scripts with `julia --threads=auto script.jl`. The first call of a session compiles, which
+takes a few seconds; the precompiled workload covers the common paths.
 
 ## Systems and states
 
@@ -59,6 +59,8 @@ L = -im * ham + sum(Dissipator(sqrt(0.1) * Sm)(i) for i in 1:10)          # a Li
 gates = CX(1, 2) * H(1)                   # a product acts right to left: H first
 noisy = depolarizing_channel(0.01)(3)        # a channel, for a mixed state
 myop = named([1 1 ; 1 -1] / √2, "MyOp")   # an operator of one's own
+zz = sum(Z(i) * Z(j) for (i, j) in square_lattice(4, 4))  # also line_graph(n), circle_graph,
+                                                          # complete_graph: lists of edges
 ```
 
 `X`, `Y`, `Z`, `Sp`, `Sm`, `N` on qubits; `C`, `N` on fermions; `A`, `N` on bosons; `Sx`, `Sy`,
@@ -111,12 +113,13 @@ Krylov(dim = nothing, maxiter = nothing, tol = nothing)       # nothing: (30, 10
                                                               # (8, 3, 1e-14) for steady_state
 ```
 
-`evolve` takes a time dependent evolver as a vector of terms, `[A, B => g]` for
-``A + g(t) B``, `g` a real function of the time, read from `time` (keyword, default 0). The error is set by `limits`, the time step (`nsteps`, or
-`time_step`, one of which `evolve` and `thermalize` require, as the phases) and the sweeps: a
-result is trusted once it does not move when each is improved, see [Checking the accuracy](@ref).
-On a small system, `matrix(ham, sys)`, the dense matrix of an operator, its Jordan-Wigner strings
-laid, and `Vector(ψ)`, that of a pure state, give the exact result to compare with.
+`evolve` takes a time dependent evolver as a vector of terms, `[A, B => g]` for ``A + g(t) B``,
+`g` a real function of the time, read from `time` (keyword, default 0). The error is set by
+`limits`, the time step (`nsteps`, or `time_step`, one of which `evolve` and `thermalize`
+require, as the phases do) and the sweeps: a result is trusted once it does not move when each
+is improved, see [Checking the accuracy](@ref). On a small system, `matrix(ham, sys)`, the dense
+matrix of an operator with its Jordan-Wigner strings laid, and `Vector(ψ)`, that of a pure
+state, give the exact result to compare with.
 
 ## Measurements
 
@@ -154,41 +157,41 @@ runTMS(SimData(
 Other phases: `ToMixed` (`ConvertState{Mixed}`), `Weaken`, `PartialTrace`, `Gates`,
 `Thermalize`, `SteadyState`, `SaveState`, `LoadState`, `Update`. A phase acts on `:state`, or on
 a named state by `on = :φ`, and `Evolve` and `Gates` on several, `on = [:state, :φ]`; a list
-`:φ => [Z, Purity]` measures the named state, and `Overlap(:φ, X)` gives ``\langle φ \vert X_i \vert state \rangle`` on every
-site, the correlations at two times of `φ = A|ψ⟩` evolved with `|ψ⟩`. A destination is a file
-name (a table), `"name.jsonl"` (JSON Lines), `"name.json"` (a JSON array), `"stdout"`, or
-`Data("name")` (kept in `sim.data`, `row["X(1)"]`, a table: `DataFrame(sim.data["name"])`).
-Running the program again resumes a stopped run from its checkpoint;
-`runTMS(sd; max_time, checkpoint_interval)` or the variables `TMS_MAX_TIME`,
-`TMS_CHECKPOINT_INTERVAL` set them; a file `restart` in the directory, or `cleanTMS(sd)`, starts
-over. `runTMS(sd; output = devnull)` makes no directory, a `SaveState` alone writing its file.
+`:φ => [Z, Purity]` measures the named state, and `Overlap(:φ, X)` gives
+``\langle φ \vert X_i \vert state \rangle`` on every site, the correlations at two times of
+`φ = A|ψ⟩` evolved with `|ψ⟩`. A destination is a file name (a table), `"name.jsonl"` (JSON
+Lines), `"name.json"` (a JSON array), `"stdout"`, or `Data("name")` (kept in `sim.data`,
+`row["X(1)"]`, a table: `DataFrame(sim.data["name"])`). Running the program again resumes a
+stopped run from its checkpoint; `runTMS(sd; max_time, checkpoint_interval)` or the variables
+`TMS_MAX_TIME`, `TMS_CHECKPOINT_INTERVAL` set them; a file `restart` in the directory, or
+`cleanTMS(sd)`, starts over. `runTMS(sd; output = devnull)` makes no directory; only a
+`SaveState` writes its file.
 
 Disorder: `SimData(samples = N, …)` whose last phase, `Realizations() do c … end`, returns the
-phases of a sample, drawing its disorder with `c.rng`; the phases before it run once, the final
-measurements of the `SimData` at the end of each sample. Files and `Data` hold the averages
-(columns `c`, `err(c)`, `std(c)`, `skew(c)`, `N`, `N_eff`), `EachSample("name")` a row for each
-sample (column `sample`); `TMS_SAMPLES=2N julia prog.jl` prolongs a finished run, and the
-program launched K times at once runs the samples on K cores, with the same results unless a
-sample reads
-`sim.data`; `tol = "name" => atol`
-stops them once the errors of `name` are within `atol`.
+phases of a sample, drawing its disorder with `c.rng`; the phases before it run once, and the
+final measurements of the `SimData` are made at the end of each sample. Files and `Data` hold
+the averages (columns `c`, `err(c)`, `std(c)`, `skew(c)`, `N`, `N_eff`), `EachSample("name")` a
+row for each sample (column `sample`); `TMS_SAMPLES=2N julia prog.jl` prolongs a finished run,
+and the program launched K times at once runs the samples on K cores, with the same results
+unless a sample reads `sim.data`; `tol = "name" => atol` stops them once the errors of `name`
+are within `atol`.
 
 Trajectories: `SimData(samples = N, …)` with a `CreateState{Trajectory}` or a
 `ConvertState{Trajectory}` runs one trajectory in each sample, from that phase on, with the same
 averaged files; dissipators and channels draw jumps and Kraus operators with the generator of
-the sample, the averages weighted by the traces of
-the trajectories (column `log_weight`); the value `:jumps` counts the jumps drawn in the trajectory,
-`:jump_list` lists them (time, dissipator, Kraus index; write it with `EachSample("jumps.jsonl")`),
-and `dephasing_dissipator(γ; jumps = :phases)` draws phases, `Z` on a qubit, where the default
-draws projectors. What is not linear in the density matrix, as an entanglement entropy or
-`Variance`, is measured on the normalised ket of each trajectory and averaged, not on the density
-matrix; see [Quantum trajectories](@ref).
+the sample, with averages weighted by the traces of the trajectories (column `log_weight`); the
+value `:jumps` counts the jumps drawn in the trajectory, `:jump_list` lists them (time,
+dissipator, Kraus index; write it with `EachSample("jumps.jsonl")`), and
+`dephasing_dissipator(γ; jumps = :phases)` draws phases, `Z` on a qubit, where the default draws
+projectors. What is not linear in the density matrix, as an entanglement entropy or `Variance`,
+is measured on the normalised ket of each trajectory and averaged, not on the density matrix;
+see [Quantum trajectories](@ref).
 
 ## When something fails
 
 An error on a name or a keyword of version 1.x ends with a line saying what 2.0 writes instead,
-see [Upgrading from 1.x](@ref). The log of a run, in its directory, holds its warnings, which
-the line `runTMS` prints at the end counts.
+see [Upgrading from 1.x](@ref). The log of a run, in its directory, holds its warnings, whose
+number the line `runTMS` prints at the end gives.
 
 # Coming from QuTiP or ITensors
 
@@ -224,7 +227,7 @@ is `γ * Dissipator(c)`. A QuTiP operator is a matrix on the whole space; a TMS 
 on sites, `Z(3)`, and an operator of one site given alone, `Z`, is measured on every site. Where
 `mesolve` returns the values at each time of `tlist`, a TMS program evolves step by step and
 measures between the steps, or measures in an `Evolve` phase, see
-[High Level Interface](@ref).
+[Simulations](@ref simulations-guide).
 
 ## From ITensors
 
@@ -264,16 +267,16 @@ Depth = 3
 
 ## How to read this manual
 
-This manual presents the objects of TMS one after the other, sites, states, operators, then
-the algorithms and the measurements, with small examples run directly from Julia, and ends
-with the states held without truncation, exact and Gaussian; how to choose and check the
-parameters is the subject of [Choosing and checking the parameters](accuracy.md). The pages
-that follow build on it: [High Level Interface](@ref) shows how to write a whole simulation as
-a list of phases, which writes its results to files and can be stopped and resumed, the way
-most programs are written; [Quantum trajectories](@ref) draws pure states at random whose
-average is the density matrix; [Conserving a quantity](@ref) tells how the conservation of a
-quantity is declared, what it forbids and what it saves; [Threads and performance](@ref) is for
-when a computation gets large; and [Extending TMS](@ref) is for sites, phases, algorithms and
+This manual presents the objects of TMS one after the other, sites, states, operators, then the
+algorithms and the measurements, with small examples run directly from Julia, and ends with the
+states held without truncation, exact and Gaussian; how to choose and check the parameters is
+the subject of [Choosing and checking the parameters](accuracy.md). The pages that follow build
+on it: [Simulations](@ref simulations-guide) shows how to write a whole simulation as a list of
+phases, which writes its results to files and can be stopped and resumed, the way most programs
+are written; [Quantum trajectories](@ref) draws pure states at random whose average is the
+density matrix; [Conserving a quantity](@ref) tells how the conservation of a quantity is
+declared, what it forbids and what it saves; [Threads and performance](@ref) is for when a
+computation gets large; and [Extending TMS](@ref) is for sites, phases, algorithms and
 representations of one's own. The reference pages give every function in detail.
 
 The examples assume TMS has been imported:
@@ -284,13 +287,15 @@ using TensorMixedStates
 
 ## Sites and Systems
 
-The first step in using TMS is the definition of your quantum system. In TMS, a system is composed of a finite
-number of sites numbered from 1 (1, 2, ..., N). These sites may be all identical or not.
+The first step in using TMS is the definition of your quantum system. In TMS, a system is
+composed of a finite number of sites numbered from 1 (1, 2, ..., N). These sites may be all
+identical or not.
 
-There are eight different predefined types of site: `Qubit`, `Qudit`, `Fermion`, `Boson`, `Spin`, `Electron`, `Tj` and `Qboson`.
+There are eight different predefined types of site: `Qubit`, `Qudit`, `Fermion`, `Boson`,
+`Spin`, `Electron`, `Tj` and `Qboson`.
 
-To use each of these sites and the corresponding predefined operators you need first to import the corresponding module.
-For example to use qubits, you need to write
+To use each of these sites and the corresponding predefined operators you first need to import
+the corresponding module. For example, to use qubits, you need to write
 
 ```@example manual
 using .Qubits
@@ -325,7 +330,8 @@ system1 = System(10, Qubit())
 nothing # hide
 ```
 
-gives you a system with 10 qubits. Systems may have sites of different types, in which case `System` is given an array of sites
+gives you a system with 10 qubits. Systems may have sites of different types, in which case
+`System` is given an array of sites
 
 ```@example manual
 using .Fermions
@@ -354,9 +360,10 @@ state1 = State{Pure}(system1, "Up")
 nothing # hide
 ```
 
-returns a pure up state in a 10 qubit system. Predefined local states are designated by their name. Here `"Up"` is a predefined state of site `Qubit`.
+returns a pure up state in a 10 qubit system. Predefined local states are designated by their
+name. Here `"Up"` is a predefined state of site `Qubit`.
 
-Sites need not be all in the same local state, in which case we give State an array of local states
+Sites need not all be in the same local state, in which case we give State an array of local states
 
 ```@example manual
 state2 = State{Mixed}(system2, ["+", "2", "Occ"])
@@ -365,7 +372,8 @@ nothing # hide
 
 Here we choose a mixed representation.
 
-States may be added or multiplied by a number (they need to be based on the same system). For example
+States may be added or multiplied by a number (they need to be based on the same system). For
+example
 
 ```@example manual
 ghz = (State{Pure}(system1, "Up") + State{Pure}(system1, "Dn")) / sqrt(2)
@@ -379,9 +387,15 @@ mixedstate = mix(state1)
 nothing # hide
 ```
 
-For mixed states there is a local mixed state `"FullyMixed"` which corresponds to a density matrix proportional to the identity matrix (that is the infinite temperature state).
+!!! warning
+    `mix` squares the bond dimension: a pure state of bond dimension 200 becomes a density
+    matrix of 40 000. Truncate it, `mix(ψ; limits = Limits(maxdim = 100))`.
 
-If you need a local state which is not predefined, it is possible to pass its vector (or matrix for mixed states) directly. For example, we could also define `state1` by
+For mixed states there is a local mixed state `"FullyMixed"` which corresponds to a density
+matrix proportional to the identity matrix (that is the infinite temperature state).
+
+If you need a local state which is not predefined, it is possible to pass its vector (or matrix
+for mixed states) directly. For example, we could also define `state1` by
 
 ```@example manual
 state1 = State{Pure}(system1, [1., 0.])
@@ -403,14 +417,14 @@ mysector = fully_mixed(System(6, Fermion()), N => 3)       # 3 fermions at infin
 measure(mydicke, Z)
 ```
 
-`superposition` superposes product states with the coefficients given, here the two Néel
-states, as `mixture` mixes them with weights in a mixed representation, `w_state` is the Dicke
-state of one site, `dimer_state` puts a singlet on each pair of sites
-given, `aklt_state` is the ground state of the AKLT chain of spins one, and `fully_mixed` the
-fully mixed state of a sector, here of 3 fermions. The Slater determinants and the Fermi seas
-of free fermions are built by `slater_state` and `fermi_sea`, see [Fermions](@ref), and the
-thermal states by `thermalize`, see [Thermal states](@ref manual-thermal-states). Each is a `State`, which
-`CreateState` takes as its `state`, see [Prepared states](@ref) for the details.
+`superposition` superposes product states with the coefficients given, here the two Néel states,
+as `mixture` mixes them with weights in a mixed representation, `w_state` is the Dicke state of
+one site, `dimer_state` puts a singlet on each pair of sites given, `aklt_state` is the ground
+state of the AKLT chain of spins one, and `fully_mixed` the fully mixed state of a sector, here
+of 3 fermions. The Slater determinants and the Fermi seas of free fermions are built by
+`slater_state` and `fermi_sea`, see [Fermions](@ref), and the thermal states by `thermalize`,
+see [Thermal states](@ref manual-thermal-states). Each is a `State`, which `CreateState` takes
+as its `state`, see [Prepared states](@ref) for the details.
 
 ## Conserved quantities
 
@@ -431,8 +445,11 @@ All of this is described in [Conserving a quantity](@ref).
 
 ## Limits
 
-TMS uses Matrix Product States to represent quantum states internally. It is important to control the parameters of this approximation, in particular the maximum bond dimension and the cutoff, the total weight of the singular values a
-truncation of the tensors may drop. To achieve this, many functions accept a `Limits` object as keyword argument containing those parameters. It is built thus
+TMS uses matrix product states to represent quantum states internally. It is important to
+control the parameters of this approximation, in particular the maximum bond dimension and the
+cutoff, the total weight of the singular values a truncation of the tensors may drop. To achieve
+this, many functions accept a `Limits` object as keyword argument containing those parameters.
+It is built thus
 
 ```@example manual
 lim = Limits(cutoff = 1e-10, maxdim = 50)
@@ -443,7 +460,9 @@ default `cutoff`, `1e-26`, only discards what rounding leaves, the singular valu
 `1e-13` of the norm, while `cutoff = 0` discards nothing. The truncation is a choice to be
 checked, see [Checking the accuracy](@ref).
 
-A third parameter, `mindim`, sets the bond dimension the truncation is not allowed to go below, as in `Limits(cutoff = 1e-10, maxdim = 50, mindim = 4)`. `maxdim` takes precedence when the two conflict.
+A third parameter, `mindim`, sets the bond dimension the truncation is not allowed to go below,
+as in `Limits(cutoff = 1e-10, maxdim = 50, mindim = 4)`. `maxdim` takes precedence when the two
+conflict.
 
 To apply the constraints on a state, one uses
 
@@ -474,15 +493,18 @@ In TMS, there are two kinds of operators: generic operators and indexed operator
 X
 ```
 
-represents the ``\sigma_x`` Pauli operator for qubits. This is a *generic operator*, it is not applied to a specific site.
+represents the ``\sigma_x`` Pauli operator for qubits. This is a *generic operator*; it is not
+applied to a specific site.
 
 ```@example manual
 X(3)
 ```
 
-represents the ``\sigma_x`` Pauli operator applied to the system site number 3. This is an *indexed operator*.
+represents the ``\sigma_x`` Pauli operator applied to the system site number 3. This is an
+*indexed operator*.
  
-Note that all predefined operator names start with a capital letter, so it is better to keep your own identifiers lowercase to prevent name collisions with them.
+Note that all predefined operator names start with a capital letter, so it is better to keep
+your own identifiers lowercase to prevent name collisions with them.
 
 Lowercase is not a safe harbour by itself, though. `using TensorMixedStates` also brings in
 more than eighty lowercase names, among them `output`, `measure`, `trace`, `dim`, `matrix`,
@@ -511,10 +533,17 @@ h = sum(X(i)X(i+1) for i in 1:n-1)
 Many operations are defined on generic operators:
 
 - addition, multiplication and power by a number
-- tensor product: `X⊗X` is a two site operator (`⊗` is usually obtained by typing \otimes in your editor, just in case, one can also write `tensor(X, X)`). Placed, it is the product of its factors placed, `(X⊗X)(2, 5) == X(2) * X(5)`, and a sum or a product of generic operators is placed term by term or factor by factor likewise
-- `dag` represents the adjoint operator, for example `C` is the `c` operator for fermions and `dag(C)` is ``c^\dagger``; `C'` is the same, and both take placed operators too, `h + h'`.
-- `Dissipator` represents a Lindblad dissipator, for example `Dissipator(Sp)` is the dissipator whose jump operator, `Sp`, the ``S^+`` operator, flips a qubit toward up
-- `Gate` represents an operator to be applied as a gate on a mixed state. It is useful to define noisy gate operators, for example `0.9Gate(Id) + 0.1Gate(X)` is a noisy gate operator that will apply a ``\sigma_x`` gate 10 percent of the time.
+- tensor product: `X⊗X` is a two site operator (`⊗` is usually obtained by typing \otimes in
+  your editor; one can also write `tensor(X, X)`). Placed, it is the product of its factors
+  placed, `(X⊗X)(2, 5) == X(2) * X(5)`, and a sum or a product of generic operators is placed
+  term by term or factor by factor likewise
+- `dag` represents the adjoint operator, for example `C` is the `c` operator for fermions and
+  `dag(C)` is ``c^\dagger``; `C'` is the same, and both take placed operators too, `h + h'`.
+- `Dissipator` represents a Lindblad dissipator, for example `Dissipator(Sp)` is the dissipator
+  whose jump operator, `Sp`, the ``S^+`` operator, flips a qubit toward up
+- `Gate` represents an operator to be applied as a gate on a mixed state. It is useful for
+  defining noisy gate operators, for example `0.9Gate(Id) + 0.1Gate(X)` is a noisy gate operator
+  that will apply a ``\sigma_x`` gate 10 percent of the time.
 - `Proj` represents an operator that projects on the given state, for example `Proj("Up")`
   projects qubits on the up state, or on an eigenspace, `Proj(Sz => 0)` projecting a spin 1 on
   the state of zero ``S_z``.
@@ -536,7 +565,7 @@ For example one can define the Rxy 2-site operator by
 Rxy(t) = exp(-im * t * (X⊗X + Y⊗Y) / 4)
 ```
 
-If this is not enough to define your favorite operator you can create new ones with `named`,
+If this is not enough to define your favorite operator, you can create new ones with `named`,
 from an expression, a matrix or a function of the sites, see
 [Operators and measurements of one's own](@ref):
 
@@ -544,7 +573,8 @@ from an expression, a matrix or a function of the sites, see
 myop = named([1 1 ; 1 -1] / √2, "MyOp")
 ```
 
-Finally from generic operators, we define indexed operators by simply applying them to the corresponding sites
+Finally, from generic operators we define indexed operators simply by applying them to the
+corresponding sites
 
 ```@example manual
 Rxy(0.2)(2, 5)
@@ -578,7 +608,7 @@ term, `exp(-0.1im * (dag(C) ⊗ C + dag(dag(C) ⊗ C)))(2, 5)`, is applied as a 
 strings, on sites in any order and apart. A function of an odd operator, as `exp(C)`, mixes
 the two parities: it is split into its even part and its odd part, which takes the strings.
 
-The ground state of free fermions, the Fermi sea of a quadratic hamiltonian, is built at once
+The ground state of free fermions, the Fermi sea of a quadratic Hamiltonian, is built at once
 by `fermi_sea`, here with three fermions, and any Slater determinant by `slater_state`, see
 [Prepared states](@ref):
 
@@ -616,7 +646,7 @@ keyword argument `limits` constrains the truncations made along the way.
 
 ### Ground states
 
-The ground state of a hamiltonian is computed by `ground_state`, from a starting state, here
+The ground state of a Hamiltonian is computed by `ground_state`, from a starting state, here
 a random state of bond dimension 8, by the method `algo`, `Dmrg`. It returns the energy and the
 ground state, which can then be measured. For the Ising chain in a transverse field
 
@@ -632,7 +662,7 @@ energy
 measure(ground, X)
 ```
 
-`nsweeps` is the number of sweeps, passes of dmrg along the chain and back, `Dmrg(tol = …)`
+`nsweeps` is the number of sweeps, passes of DMRG along the chain and back, `Dmrg(tol = …)`
 stops the search earlier once the energy changes less than `tol` between two sweeps, and
 `limits` may give one value per sweep, as in `Limits(maxdim = [10, 20, 50])`.
 
@@ -646,7 +676,7 @@ energy1, excited = ground_state(hamiltonian, random_state(Pure, mysystem, 8);
 energy1 - energy
 ```
 
-A penalty, `weight` times the projectors on the states given, is added to the hamiltonian for
+A penalty, `weight` times the projectors on the states given, is added to the Hamiltonian for
 that. It must exceed the gap between the state searched and each of them, and its default, 1.1
 times a bound of the width of the spectrum, always does but slows the convergence, which a
 weight just above the gap speeds up, see `ground_state`.
@@ -682,7 +712,7 @@ measure(myevolved, X)
 ```
 
 `nsteps` is the number of steps, each of length `t / nsteps`, and `limits` constrains the
-state as before. With no hamiltonian and `Dissipator(Sm)` on each site, the qubits of a mixed
+state as before. With no Hamiltonian and `Dissipator(Sm)` on each site, the qubits of a mixed
 state go from up to down, with ``\langle \sigma_z \rangle = 2e^{-t} - 1``, which is
 ``-0.2642`` at ``t = 1``:
 
@@ -756,7 +786,7 @@ excitations an operator destroys, `Sp` by default, and the relaxation of times `
 ### Steady states
 
 `steady_state` looks for the state ``\rho`` with ``L\rho = 0``, ``L`` being the evolver,
-starting from a mixed state, by running dmrg on ``L^\dagger L``. It returns two things: the
+starting from a mixed state, by running DMRG on ``L^\dagger L``. It returns two things: the
 residual ``\|L\rho\|^2``, for ``\rho`` of unit Hilbert-Schmidt norm, which is zero at a true
 steady state and tells how well the search converged, and the steady state itself, normalized
 to trace one. A Lindbladian may have several steady states, see
@@ -772,11 +802,12 @@ measure(mysteady, Z)
 ### [Thermal states](@id manual-thermal-states)
 
 `thermalize` takes a mixed state ``\rho`` to ``e^{-\beta H/2} \rho \, e^{-\beta H/2}``,
-normalized, by an evolution in imaginary time, by `Tdvp` unless its `algo` says otherwise. From `"FullyMixed"`, the state at infinite temperature,
-it gives the thermal state ``e^{-\beta H}/Z``. It returns the logarithm of the trace the state
-would have without being normalized, here ``\log Z - 4 \log 2``, and the state. Qubits in the
-field ``H = -\sum_i \sigma_z^i`` have ``\langle \sigma_z \rangle = \tanh \beta``, which is
-``0.4621`` at ``\beta = 0.5``, and ``\log Z - 4 \log 2 = 4 \log \cosh \beta \approx 0.4805``:
+normalized, by an evolution in imaginary time, by `Tdvp` unless its `algo` says otherwise. From
+`"FullyMixed"`, the state at infinite temperature, it gives the thermal state
+``e^{-\beta H}/Z``. It returns the logarithm of the trace the state would have without being
+normalized, here ``\log Z - 4 \log 2``, and the state. Qubits in the field
+``H = -\sum_i \sigma_z^i`` have ``\langle \sigma_z \rangle = \tanh \beta``, which is ``0.4621``
+at ``\beta = 0.5``, and ``\log Z - 4 \log 2 = 4 \log \cosh \beta \approx 0.4805``:
 
 ```@example manual
 mylog, mythermal = thermalize(-sum(Z(i) for i in 1:4), 0.5,
@@ -819,7 +850,7 @@ result = measure(mystate, (X, Y))
 will give the matrix of the ``\langle \psi | \sigma_x^i \sigma_y^j | \psi \rangle``, complex
 since its diagonal is ``\langle \sigma_x \sigma_y \rangle = i \langle \sigma_z \rangle``
 
-A fermionic operator is measured as any other, its Jordan-Wigner strings laid for it, in a
+A fermionic operator is measured as any other, with its Jordan-Wigner strings laid for it, in a
 correlation as `(dag(C), C)` too. A single one, as `C(3)`, has a value only on a state that
 superposes parities, and vanishes on any other.
 
@@ -904,7 +935,7 @@ The functions of a `State` take it, with these differences:
 - `limits`, `mpo_limits` and `algo`, which control the approximations of an MPS, are accepted
   and have no use; an evolution or a thermalization is exact up to `1e-10` over its whole
   duration, the jumps of a trajectory drawn as on a `State` but weighed by its exact norm,
-  which corrects the rate taken linear over a step where it is not zero, see
+  which corrects the rate taken as linear over a step where it is not zero, see
   [Quantum trajectories](trajectories.md), and a search converges to a residual of `1e-13`;
 - a search stays in the sector of the charges the system declares, the other symmetries of the
   Hamiltonian being broken, as DMRG breaks them;
@@ -949,7 +980,7 @@ It starts from a product state: `GaussianState{R}(system, states)` takes the des
 `State{R}`, `GaussianState(ψ)` converts a product `State`, and `SimData(backend = GaussianState)`
 runs a whole program on it, as for an `ExactState`. A mixed state starts on each site from a
 Gaussian state of its modes commuting with their parity: `"FullyMixed"`, mixtures of occupations,
-or on a site of one mode any state commuting with its parity. It does exactly:
+or on a site of one mode any state commuting with its parity. It computes exactly:
 
 - for a pure state or a trajectory, the evolution under ``-iH`` or ``-iH(t)`` with ``H`` quadratic,
   the gates ``e^A`` with ``A`` quadratic, `ground_state` and `thermalize` of a quadratic ``H``;
@@ -958,7 +989,7 @@ or on a site of one mode any state commuting with its parity. It does exactly:
 - the measurements of any operator, the entropies, `sample` and the projections;
 - for a trajectory, the dissipators whose effective operator ``-iH - \frac{1}{2}\sum L^\dagger L``
   is quadratic, with jumps that keep it Gaussian: gates, projectors on occupations and linear
-  operators, the trajectory being of one component when that operator is not unitary;
+  operators, with a trajectory of one component when that operator is not unitary;
 - for a mixed state, of one component, the evolution under a Lindbladian of quadratic ``H``
   and linear jumps (`C` and `dag(C)` of fermions placed before any qubit, `Sm` and `Sp` of the
   first or the last qubit of a system of qubits along `:Z`), its `steady_state`, the evolution
@@ -980,13 +1011,14 @@ mysteady = steady_state(-im * myhop + mybaths, GaussianState{Mixed}(mychain, "Fu
 Inside the chain the density is flat, at the average 0.4 of the fillings the two baths impose, as
 in the exact solution of this chain (Karevski and Platini, see the [Bibliography](bibliography.md)).
 
-The qubits are numbered for Jordan-Wigner in the order of the sites, the fermions of a system first:
-a term of qubits is accepted when it is quadratic in their Majoranas, along the axis `:Z` by default
-``Z_j`` and ``X_jX_{j+1} + Y_jY_{j+1}``. `axes = :X`, or a vector of one Pauli per site, chooses the
-axis along which a qubit is occupied, which makes ``X_j`` and ``Z_jZ_{j+1}`` quadratic. What is not
-Gaussian is refused with a message saying what to write instead, and the axes to give when other ones
-would make it quadratic; in a simulation, at the start of the phase, before its first step. The
-options go to the backend with `Backend(GaussianState; axes = :X, max_terms = 128)`.
+The qubits are numbered for Jordan-Wigner in the order of the sites, the fermions of a system
+first: a term of qubits is accepted when it is quadratic in their Majoranas, along the axis `:Z`
+by default ``Z_j`` and ``X_jX_{j+1} + Y_jY_{j+1}``. `axes = :X`, or a vector of one Pauli per
+site, chooses the axis along which a qubit is occupied, which makes ``X_j`` and ``Z_jZ_{j+1}``
+quadratic. What is not Gaussian is refused with a message saying what to write instead, and the
+axes to give when other ones would make it quadratic; in a simulation, the refusal comes at the
+start of the phase, before its first step. The options go to the backend with
+`Backend(GaussianState; axes = :X, max_terms = 128)`.
 
 The functions of a `State` take it, with these differences:
 
@@ -1031,9 +1063,9 @@ general; the way to choose them is the same everywhere:
    reaches `maxdim`, the truncation is what limits the result.
 4. Keep the cheapest parameters giving the digits needed, and say which checks they passed.
 
-A density matrix needs a larger bond dimension than a wave function, that of a pure state
-already the square of the bond dimension of its wave function, and a conserved quantity declared on the sites,
-see [Conserving a quantity](@ref), makes a given bond dimension cheaper.
+A density matrix needs a larger bond dimension than a wave function: that of a pure state is
+already the square of the bond dimension of its wave function. A conserved quantity declared on
+the sites, see [Conserving a quantity](@ref), makes a given bond dimension cheaper.
 
 ## Checking the accuracy
 
@@ -1045,18 +1077,18 @@ the truncated operator, and the value `steady_state` returns its residual.
 
 ### Truncation
 
-`MaxLinkdim` tells when the bond dimension reaches `maxdim`, from which point the results
-depend on it, and `EntanglementEntropy(cut)`, the operator space entanglement entropy on a
-mixed state, shows the entanglement that makes the bond dimension grow. A truncation by
-`cutoff` shows in neither, and only running again tells it. `Limits()` discards the singular
-values below about 1e-13 of the norm, which keeps rounding from making the bond dimension
-grow and may leave an error of that order: the truncation that makes a computation affordable
-is a choice, checked by running again with a larger `maxdim` and a smaller `cutoff`. On a
-density matrix, `cutoff` bounds the error in the Hilbert-Schmidt norm of ``\rho``, which does
-not bound the error of every expectation value as the trace norm does, keeps neither the trace
-nor the positivity, and weighs local observables no more than the long operators a dynamics
-builds: see Werner et al., Phys. Rev. Lett. 116, 237201 (2016), and White et al., Phys. Rev. B
-97, 035127 (2018), who propose a truncation keeping the trace and the local observables.
+`MaxLinkdim` tells when the bond dimension reaches `maxdim`, from which point the results depend
+on it, and `EntanglementEntropy(cut)`, the operator space entanglement entropy on a mixed state,
+shows the entanglement that makes the bond dimension grow. A truncation by `cutoff` shows in
+neither, and only running again tells it. `Limits()` discards the singular values below about
+1e-13 of the norm, which keeps rounding from making the bond dimension grow and may leave an
+error of that order: the truncation that makes a computation affordable is a choice, checked by
+running again with a larger `maxdim` and a smaller `cutoff`. On a density matrix, `cutoff`
+bounds the error in the Hilbert-Schmidt norm of ``\rho``, which, unlike the trace norm, does not
+bound the error of every expectation value; the truncation keeps neither the trace nor the
+positivity, and weighs local observables no more than the long operators a dynamics builds: see
+Werner et al., Phys. Rev. Lett. 116, 237201 (2016), and White et al., Phys. Rev. B 97, 035127
+(2018), who propose a truncation keeping the trace and the local observables.
 
 ### Time step
 
@@ -1074,20 +1106,20 @@ own, see [Thermal states](@ref).
 
 ### Indicators of a density matrix
 
-The exact density matrix is hermitian under a Lindbladian, under gates and noisy gates, which
+The exact density matrix is Hermitian under a Lindbladian, under gates and noisy gates, which
 act on both of its sides, and for a thermal or a steady state, and its trace stays one when the
 evolution preserves the trace, as a Lindbladian does. What deviates from that is error, which
 three measurements of the state follow along a run:
 
 - `TraceDeviation`, ``1 - \mathrm{tr}\,\rho``, the drift of the trace. Expectation values are
   divided by the trace, which hides the drift but not the error it comes from.
-- `HermiticityDeviation`, the squared norm of the anti-hermitian part of ``\rho``, relative to
+- `HermiticityDeviation`, the squared norm of the anti-Hermitian part of ``\rho``, relative to
   that of ``\rho``. That part being error, the square root of `HermiticityDeviation` is a lower
   bound of the error relative to the norm of ``\rho``, in the Hilbert-Schmidt norm: a value of
   `1e-6` proves an error of `1e-3` at least. It bounds the error from below only, an error
-  without an anti-hermitian part going unseen. `hermitianize_period` removes the
-  anti-hermitian part, and with it what `HermiticityDeviation` shows: measure it before deciding
-  to hermitianize.
+  without an anti-Hermitian part going unseen. `hermitianize_period` removes the anti-Hermitian
+  part, and with it what `HermiticityDeviation` shows: measure it before deciding to
+  hermitianize.
 - `Purity`, ``\mathrm{tr}(\rho^\dagger \rho) / (\mathrm{tr}\,\rho)^2``, lies between ``1/D``
   and 1 for a density matrix of dimension ``D``. Above 1, the state is no longer a density
   matrix: it has lost its positivity, which nothing in a matrix product state guarantees,
@@ -1113,21 +1145,21 @@ which searches from other states, or in other sectors, do. Extrapolating the ene
 zero variance as `maxdim` grows estimates the exact energy, and the error of the last one.
 
 The value `steady_state` returns, the residual ``\|L\rho\|^2`` for ``\rho`` of unit
-Hilbert-Schmidt norm, is zero for a steady state. The state it finds is hermitian when the
+Hilbert-Schmidt norm, is zero for a steady state. The state it finds is Hermitian when the
 steady state is unique and the search has converged, and it warns when its `HermiticityDeviation`
-exceeds `1e-6`: a state that is not hermitian comes from a search that has not converged, or
-from a Lindbladian with several steady states, of which dmrg returns any combination: one in
+exceeds `1e-6`: a state that is not Hermitian comes from a search that has not converged, or
+from a Lindbladian with several steady states, of which DMRG returns any combination: one in
 each sector of a quantity that its Hamiltonian and its jump operators all commute with, for
 instance. The one a system reaches depends on the state it starts from: it is the limit of
 its evolution in time, when that converges, which `evolve` gives. When the quantity is one a
 site can conserve, declaring it `strong` keeps `steady_state` in the sector of the starting
-state, see [Conserving a quantity](@ref). A hermitian state does not prove the steady state
+state, see [Conserving a quantity](@ref). A Hermitian state does not prove the steady state
 unique.
 
 ### Against an exact computation
 
 On a small system, about a dozen qubits, the exact result is at hand: `matrix(op, system)` is
-the dense matrix of an operator, its Jordan-Wigner strings laid, `Vector(ψ)` the vector of a
+the dense matrix of an operator with its Jordan-Wigner strings laid, `Vector(ψ)` the vector of a
 pure state on the same basis, and `reduced_density_matrix(ρ, 1:n)` the density matrix of a
 mixed one, which `LinearAlgebra` diagonalizes or exponentiates:
 
@@ -1135,18 +1167,18 @@ mixed one, which `LinearAlgebra` diagonalizes or exponentiates:
 λ = eigvals(Hermitian(matrix(hamiltonian, System(10, Qubit()))))
 ```
 
-With `SimData(backend = ExactState)`, the `CreateState` phases of the script make
-`ExactState`s, see [Exact states](@ref manual-exact-states), a state loaded by `LoadState` keeping
-the type of its file: the measurements, against those of the MPS on the same system, tell the
-error of the truncation and of the time step. A script checked
-so on a small system then runs at the sizes no exact computation reaches.
+With `SimData(backend = ExactState)`, the `CreateState` phases of the script make `ExactState`s,
+see [Exact states](@ref manual-exact-states), and a state loaded by `LoadState` keeps the type
+of its file: the measurements, against those of the MPS on the same system, tell the error of
+the truncation and of the time step. A script checked so on a small system then runs at the
+sizes no exact computation reaches.
 
 A free model, quadratic in fermions, as a hopping chain or the XX chain of qubits, has its exact
 result at hundreds of sites: with `SimData(backend = GaussianState)` the same script runs on
 Gaussian states, see [Gaussian states](@ref manual-gaussian-states), and checks the truncation
 at the sizes the simulation is run at.
 
-# High Level Interface
+# [Simulations](@id simulations-guide)
 
 ## Framework
 
@@ -1158,15 +1190,15 @@ phases, each acting on the state and making its measurements.
 The following phases are available:
 
 - `CreateState`: create a simple state
-- `GroundState`: compute the ground state using dmrg (requires a pure state)
-- `ToMixed`: go from pure representation to mixed representation
+- `GroundState`: compute the ground state using DMRG (requires a pure state)
+- `ToMixed`: go from the pure representation to the mixed one
 - `ConvertState{R}`: go to representation `R`, of which `ToMixed` is `ConvertState{Mixed}`
 - `Evolve`: do Hamiltonian or Lindbladian evolution
 - `Gates`: apply some gates
 - `PartialTrace`: trace the system over some sites (requires a mixed state)
 - `Weaken`: conserve less, for instance a strong symmetry asked for weakly (see `weaken`)
 - `SteadyState`: compute the steady state of a Lindblad equation (requires a mixed state)
-- `Thermalize`: take a mixed state towards the thermal state of a hamiltonian, by evolution in
+- `Thermalize`: take a mixed state towards the thermal state of a Hamiltonian, by evolution in
   imaginary time
 - `SaveState`: write the state to disk in an HDF5 file
 - `LoadState`: read back a state written by `SaveState`
@@ -1181,7 +1213,7 @@ correlations at two times need, see the example `examples/high_level/two_time_co
 The measurements read `:state`, and a named state by a list `:φ => [...]`, see
 [Measurements](measurements.md).
 
-With these phases we define a `SimData` object that describes the simulation and finally, we call
+With these phases, we define a `SimData` object that describes the simulation; finally, we call
 
 ```julia
 runTMS(simdata)
@@ -1201,8 +1233,8 @@ in pieces, a helper returning the several phases it needs rather than a single o
 ## Examples
 
 TMS is made for open systems, so here is one: six qubits evolving under a transverse
-field Ising hamiltonian while each of them jumps from up to down. `CreateState{Mixed}` is what
-makes the state a density matrix, and the `Dissipator` terms added to the hamiltonian are what
+field Ising Hamiltonian while each of them jumps from up to down. `CreateState{Mixed}` is what
+makes the state a density matrix, and the `Dissipator` terms added to the Hamiltonian are what
 turn the evolution into a Lindblad equation.
 
 ```julia
@@ -1240,7 +1272,7 @@ time  Z(1)               Z(2)               Z(3)               Z(4)             
 The qubits start pure and pointing up; by the end the magnetization has reversed and the
 purity has fallen to 0.11: a mixed state, which no single wave function can represent.
 
-A longer one, the tight binding chain of fermions with dephasing noise. The hopping and the
+A longer one: the tight-binding chain of fermions with dephasing noise. The hopping and the
 dephasing both conserve the number of fermions, so the sites are told to conserve it,
 `Fermion(conserve = N)`, and the tensors become block sparse, see [What it saves](@ref).
 Since the jump operators, `N`, commute with that number, it could also be conserved
@@ -1296,8 +1328,8 @@ in particular:
 - `running`: present during the computation, naming the machine and the process running it.
   `runTMS` refuses to start in a directory where another run may be going on. A file left by
   a process of the same machine that no longer exists, killed for instance, is replaced with
-  a warning in the log; any other is removed by hand;
-- `error`: the error that ended the run, if one did, that of a sample too, whose part holds the
+  a warning in the log; any other must be removed by hand;
+- `error`: the error that ended the run, if any, including that of a sample, whose part holds the
   whole error;
 - `lock`: guards the files several processes share;
 - with samples, `branch.h5`, `queue.json`, `merged.jls`, `parts` and `pending`: the branch point,
@@ -1337,12 +1369,12 @@ runTMS(sim_data;
 `checkpoint_interval` is the time between two saves; `0`, the default, means no periodic save.
 Even then, a stop, from `max_time`, the `stop` file or an interrupt, writes a checkpoint, so
 that the simulation can always be resumed. `max_time` is a wall clock budget: once it is past,
-the simulation writes a checkpoint and returns instead of carrying on. Set it comfortably below the limit
-of your batch job, since a checkpoint is only taken between two sweeps, two steps or two
-phases: a sweep that lasts ten minutes delays the stop by up to ten minutes.
+the simulation writes a checkpoint and returns instead of carrying on. Set it comfortably below
+the limit of your batch job, since a checkpoint is only taken between two sweeps, two steps or
+two phases: a sweep that lasts ten minutes delays the stop by up to ten minutes.
 
-A checkpoint is written in the simulation directory, the state and the rest of the
-simulation, its time, its values and where its files were, to `checkpoint-1.h5` or
+A checkpoint, holding the state and the rest of the simulation (its time, its values and where
+its files were), is written in the simulation directory to `checkpoint-1.h5` or
 `checkpoint-2.h5`, and `checkpoint.json` names that file. It goes to the file the previous
 checkpoint does not use, and `checkpoint.json` is moved into place last, so an interruption at
 any point of the save leaves the previous checkpoint intact. A checkpoint is refused when it
@@ -1365,8 +1397,8 @@ completed does nothing. A simulation that never wrote one runs again from the st
 Output files are cut back to the length they had at the checkpoint before the simulation
 continues, so the measurements written between the last checkpoint and the interruption
 are not duplicated. The result is the same file as an uninterrupted run would have
-produced. A `Data` object is put back as it was at the checkpoint, the values measured after
-it dropped. The log is the exception: it keeps the history of every run, so what an
+produced. A `Data` object is put back as it was at the checkpoint, and the values measured after it
+are dropped. The log is the exception: it keeps the history of every run, so what an
 interrupted run wrote after its last checkpoint stays, with the line saying why it stopped,
 followed by the line marking the resume and by the steps done again from the checkpoint.
 
@@ -1384,7 +1416,7 @@ byte for byte, as the copy `prog.jl` in the directory, include the same files as
 `prog`, and be given the same command line arguments, which `prog_args.json` holds when there
 are some. Editing the program or a file it includes and running it again under the same name
 thus reports an error instead of quietly continuing something else. To resume with the edited
-program all the same, more time or other threads for instance, copy it onto `prog.jl`, the
+program all the same, with more time or other threads for instance, copy it onto `prog.jl`, the
 files it includes into `prog`, and its arguments into `prog_args.json`, or set the environment
 variable `TMS_ACCEPT_PROGRAM=1`, which the log notes; to start over, put a file `restart` in
 the directory or give the simulation another name. The files included before
@@ -1408,7 +1440,7 @@ Three things ask a running simulation to stop, and all three write a checkpoint 
   limit does the same without a file,
 - an interrupt, that is `Ctrl-C`.
 
-`max_time` is the one to reach for in batch, since it does not depend on how the queueing
+`max_time` is the one to reach for in batch jobs, since it does not depend on how the queueing
 system signals its jobs. The `stop` file is removed when the simulation next starts, so it
 never blocks a later run.
 
@@ -1444,6 +1476,8 @@ phases the function of `Realizations` returns. A simulation of quantum trajector
 the same way at its first `CreateState{Trajectory}` or `ConvertState{Trajectory}`, without
 `Realizations`, see [Quantum trajectories](@ref).
 
+### Realizations
+
 ```julia
 runTMS(SimData(
     name = "disordered_ground",
@@ -1464,16 +1498,18 @@ runTMS(SimData(
 
 The function is given `c.sample`, the index of the sample, and `c.rng`, the generator it draws
 the disorder with, and returns the phases of that sample. It must draw with `c.rng` alone, so
-that a sample can be made again, and return the same phases, by type and name, for every
-sample: only their operators and values change. It is called once when the `SimData` is
-written, so that its phases are checked before the run, and the phases of each sample are
-checked again before it runs.
+that a sample can be reproduced, and must return the same phases, by type and name, for every
+sample: only their operators and values change. It is called once when the `SimData` is written,
+so that its phases are checked before the run, and the phases of each sample are checked again
+before it runs.
 
 Each sample draws with generators of its own, made from the seed of the run and the index of the
 sample: `c.rng` for its disorder, and `sim.rng` for its phases and measurements. A sample is
 thus the same whichever run computes it, and two simulations of the same `seed` whose functions
 draw alike get the same disorder in each sample, whatever their phases: put the draw in a
 function both programs include to compare them on the same realizations.
+
+### Averages and their errors
 
 The final measurements of the `SimData` are made at the end of each sample. A file or a `Data`
 then holds averages over the samples: a row for each row of a sample, matched by its phase and
@@ -1498,27 +1534,32 @@ sample after sample by the algorithm of West (1979), each value shifted by its v
 first sample (Chan, Golub and LeVeque 1983), accurate even when the deviation is small against
 the mean, and the third moments by the formulas of Pébay et al. (2016).
 
+### How far to trust the error bars
+
 The interval `c ± 2 err(c)` holds the exact average with a probability of 95 % when the mean of
 the samples is Gaussian. `skew(c)`, ``\sum z^3 / (\sum z^2)^{3/2}`` over the contributions
 ``z = w (x - c)`` of the samples, ``w`` their weights, one without, measures how far it is from
 that: the probability drops by about ``0.25\,\mathrm{skew}(c)^2`` (Hall 1988, Owen 2025), and a
 positive skewness means that most runs underestimate the average and a few overestimate it
 much; it is `NaN` as well for deviations beyond about ``10^{\pm 100}``, whose cubes overflow.
-The line `runTMS` writes at its end gives the number of averages to check and names the worst:
-the columns whose ``|\mathrm{skew}(c)|`` exceeds 0.3, about 2 % of probability lost, and five
-times the noise of its estimate for Gaussian samples, ``5\sqrt{6}/N_\mathrm{eff}``, which
-fewer than 14 samples cannot exceed, at a row where `err(c)` is beyond the rounding of `c`, the
-worst with its error, so that the skewness of a value zero by symmetry, made of rounding errors,
-is seen as such; the rows of weighted samples,
-trajectories, whose `N_eff` is below 30 and half of `N`, a few samples carrying the weight; the
-means that are not finite. For the skewed columns, it also counts them among the columns tested,
-counts the skewed averages among those tested and gives their first, median and last times,
-which tells a transient from a lasting doubt. A column named there makes all its error bars doubtful, not only
+The line `runTMS` writes at its end gives the number of averages to check and names the worst
+of three kinds. First, the columns whose ``|\mathrm{skew}(c)|`` exceeds both 0.3, about 2 % of
+probability lost, and five times the noise of its estimate for Gaussian samples,
+``5\sqrt{6}/N_\mathrm{eff}``, which fewer than 14 samples cannot exceed; only rows where
+`err(c)` is beyond the rounding of `c` count, and the worst is given with its error, so that
+the skewness of a value zero by symmetry, made of rounding errors, is seen as such. Second,
+the rows of weighted samples, trajectories, whose `N_eff` is below 30 and below half of `N`: a
+few samples carry the weight. Third, the means that are not finite. For the skewed columns, it
+also counts how many of the columns and of the averages tested are skewed, and gives the
+first, median and last times of the skewed averages, which tells a transient from a lasting
+doubt. A column named there makes all its error bars doubtful, not only
 those of its worst row; the others are found in the columns `skew(c)` and `N_eff`. A column not
 named is not proven right: a rare value, or a large weight, that no sample drew leaves no trace
 in the samples, and a symmetric law escapes `skew(c)`: its heavy tails make `c ± 2 err(c)`
 rather too wide, but with an infinite variance `err(c)` jumps with each large value, and a stop
 on `tol` may come too early.
+
+### One row per sample
 
 `EachSample(d)` writes to `d` a row for each sample instead, after the time the column `sample`
 giving its index, 0 before the samples: the file `energies` above holds the energy of each
@@ -1526,67 +1567,73 @@ sample, for distributions or analyses of one's own after the run. The value `:sa
 index of the sample to any measurement. A stream, `"stdout"` for instance, and a destination of
 one's own are written for each sample, without that column.
 
-The phases before the branch point run once, in the directory of the simulation, whose log
-tells them, and end with the file `branch.h5`. The samples are then run by parts, each in a
-directory of its own, `parts/1`, `parts/2`, …, with its log, which tells the phases and steps of
-its first sample only and a line for each sample: a part takes the next sample no part has
-taken, runs it, and leaves its rows in the directory `pending`. The samples ended are merged into
-the files and the `Data` of the simulation in their order, up to the first one not ended, so
-that they hold samples 1 to m, the same to the last bit whichever process ran each, unless a
-sample reads `sim.data`, which holds the samples merged when it runs, and an average never
-favours the samples that end first. An averaged file is written whole at each
-merge.
+### Parts and processes
+
+The phases before the branch point run once, in the directory of the simulation, whose log tells
+them, and end with the file `branch.h5`. The samples are then run by parts, each in a directory
+of its own, `parts/1`, `parts/2`, …, with its log, which tells the phases and steps of its first
+sample only and a line for each sample: a part takes the next sample no part has taken, runs it,
+and leaves its rows in the directory `pending`. The samples that have ended are merged into the
+files and the `Data` of the simulation in their order, up to the first one that has not. The
+files thus hold samples 1 to m, the same to the last bit whichever process ran each (unless a
+sample reads `sim.data`, which holds the samples merged when it runs), and an average never
+favours the samples that end first. An averaged file is written whole at each merge.
 
 Running the program several times at once, `julia prog.jl & julia prog.jl & …`, runs the samples
 on as many cores, each process with its own memory: a process waits while another runs the
-phases before the branch point, takes a part, and ends when no sample is left, its `Simulation`
-holding the state of the last sample it ran and the `Data` merged so far, which `sim.data` also
+phases before the branch point, takes a part, and ends when no sample is left. Its `Simulation`
+holds the state of the last sample it ran and the `Data` merged so far, which `sim.data` also
 gives in a sample; the console says how many samples are merged and how many processes still
 run. A sample runs on a single thread, BLAS and Strided included, so that it is the same
-whatever the threads of the process, which change the rounding of the products: launch a
-process for each core instead. The `threading` of `runTMS` applies to the phases before the
-branch point; `threading = nothing` leaves the threading of the samples as it is, and their
-results may then differ by rounding from one process to another. A file a sample writes, by
-`SaveState` for instance, needs a name of its own for each sample, `"state$(c.sample).h5"`: the
-processes write at once.
+whatever the threads of the process, which change the rounding of the products: launch a process
+for each core instead. The `threading` of `runTMS` applies to the phases before the branch
+point; `threading = nothing` leaves the threading of the samples as it is, and their results may
+then differ by rounding from one process to another. A file a sample writes, by `SaveState` for
+instance, needs a name of its own for each sample, `"state$(c.sample).h5"`: the processes write
+at once.
+
+### Resuming and prolonging
 
 A part stopped, or left by a process that died, is taken over by the next process, which resumes
-it where its checkpoint is. The file `stop` stops all the parts in the directory of the
-simulation, one part in its own; a run finding no other process running removes it. A sample
-that fails, or that cannot be merged, makes the other processes fail with its error once they
-end their sample, and the next run tries it again. The environment variable `TMS_SAMPLES`
-overrides `samples`: running the program again with `TMS_SAMPLES=2000` after 1000 samples goes
-on with sample 1001 from the branch point, without running the phases before it again, and
-writes the same files as 2000 samples in one run. With fewer samples than those merged, a run
-changes nothing. A run is prolonged with the minor version of Julia that started it; another
-version of TensorMixedStates goes on when it reads its files, which the log notes, the samples
-then coming from two versions.
+it where its checkpoint is. The file `stop` stops all the parts when put in the directory of the
+simulation, and one part when put in its own; a run finding no other process running removes it.
+A sample that fails, or that cannot be merged, makes the other processes fail with its error
+once they end their sample, and the next run tries it again. The environment variable
+`TMS_SAMPLES` overrides `samples`: running the program again with `TMS_SAMPLES=2000` after 1000
+samples goes on with sample 1001 from the branch point, without running the phases before it
+again, and writes the same files as 2000 samples in one run. With fewer samples than those
+merged, a run changes nothing. A run is prolonged with the minor version of Julia that started
+it; another version of TensorMixedStates goes on when it reads its files, which the log notes,
+the samples then coming from two versions.
+
+### Stopping on a tolerance
 
 A tolerance stops the samples once their averages are precise enough: with
-`tol = "energy" => 1e-3`, or `"energy" => (atol = 1e-3, rtol = 1e-2)`, or a list of them,
-the samples stop at the first whose errors in `energy`, every `err(c)` at every row, are within
+`tol = "energy" => 1e-3`, or `"energy" => (atol = 1e-3, rtol = 1e-2)`, or a list of them, the
+samples stop at the first whose errors in `energy`, every `err(c)` at every row, are within
 `atol + rtol * |c|`, every row holding at least `min_samples` samples, 10 by default, so that an
 error underestimated by chance does not stop them; `samples` is then the most that runs. A
 quantity constant over the first samples, as a rare event, has an error of zero there: raise
 `min_samples` above the samples it takes to show. The tolerance names an averaged file or
 `Data`, a `Data` alone in a run without a directory. The samples merged are the same whichever
-process runs them, the samples running beyond the first that reaches the tolerance ending
-without being merged. A program run again with a tighter tolerance goes on from the samples
-merged; with a looser one, it keeps them.
+process runs them: the samples after the first that reaches the tolerance end without being
+merged. A program run again with a tighter tolerance goes on from the samples merged; with a
+looser one, it keeps them.
 
 ## Measurements
 
 Measurements are specified in the `measurements` field of `Evolve`, `GroundState`,
-`SteadyState`, `Thermalize` and `Update`, taken after its steps, and in the
-`final_measurements` field of every phase and of `SimData`, taken at its end. They take the form of a pair or list of pairs.
+`SteadyState`, `Thermalize` and `Update`, taken after its steps, and in the `final_measurements`
+field of every phase and of `SimData`, taken at its end. They take the form of a pair or list of
+pairs.
 
 ```julia
 measurements = destination => measurements
 measurements = [ dest1 => meas1, dest2 => meas2, ...]
 ```
 
-The possible measurements are described on the [Measurements](measurements.md) page, the
-values the phases provide, `:step` or `:energy`, included. A destination is a file, a JSON Lines
+The possible measurements are described on the [Measurements](measurements.md) page, including
+the values the phases provide, `:step` or `:energy`. A destination is a file, a JSON Lines
 file or a `Data` object, which keeps the values in the program;
 the destinations and the format of what they hold are described in
 [Output](@ref measure-output).
@@ -1600,7 +1647,7 @@ in [Extending TMS](@ref).
 
 # Conserving a quantity
 
-A site can be told that a quantity is conserved. The indices it draws then carry that charge,
+A site can be told that a quantity is conserved. The indices of the site then carry that charge,
 the tensors become block sparse, and a contraction only pairs blocks whose charges agree,
 which makes a large computation smaller and faster, see [What it saves](@ref). In exchange a
 state is confined to the sector it was built in.
@@ -1648,8 +1695,8 @@ QN("N",-1)
 
 `X` connects the two states of a qubit in both directions at once, so under
 `Qubit(conserve = N)` it has no flux: `apply`, `collapse`, an evolution or a search refuse it.
-Under `Qubit(conserve = parity(N))` it has one, `QN("parity(N)",1,2)`, the two differences
-becoming the same one modulo 2.
+Under `Qubit(conserve = parity(N))` it has one, `QN("parity(N)",1,2)`, since the two differences
+are equal modulo 2.
 
 The flux is that of the whole operator. A factor of one site connecting several charges, as
 `Sx`, is split into parts of definite flux, and the parts of a flux other than the whole must
@@ -1750,15 +1797,15 @@ sector and a jump moving the charge refused.
 
 # Quantum trajectories
 
-A density matrix is an MPS of the squares of the site dimensions, and its bond dimension grows
-with the entanglement of the mixed state, which may be far larger than that of the pure states
-it is made of. A quantum trajectory holds one of these pure states, a wave function drawn at
-random: the average of ``|\psi\rangle\langle\psi|`` over the trajectories is the density matrix
-that `State{Mixed}` would hold, the dissipators and the channels drawing jumps or Kraus
-operators where the density matrix takes their sum. The representation is `Trajectory`, as in
-`State{Trajectory}`: a trajectory is a ket, and what holds for a pure state holds for it, but
-for the draws and the weights, and the measurements that are not linear in the density matrix
-are those of each pure state, see [What a trajectory measures](@ref).
+A density matrix is an MPS whose site dimensions are the squares of those of the sites, and its
+bond dimension grows with the entanglement of the mixed state, which may be far larger than that
+of the pure states it is made of. A quantum trajectory holds one of these pure states, a wave
+function drawn at random: the average of ``|\psi\rangle\langle\psi|`` over the trajectories is
+the density matrix that `State{Mixed}` would hold, the dissipators and the channels drawing
+jumps or Kraus operators where the density matrix takes their sum. The representation is
+`Trajectory`, as in `State{Trajectory}`: a trajectory is a ket, and what holds for a pure state
+holds for it, but for the draws and the weights, and the measurements that are not linear in the
+density matrix are those of each pure state, see [What a trajectory measures](@ref).
 
 ## Making a trajectory
 
@@ -1786,31 +1833,31 @@ t = State{Trajectory}(ψ)            # the pure state ψ, a ground state for ins
   state drawn from that purification.
 
 On a system conserving a quantity, a trajectory has a definite charge of it, like a pure state:
-a local density matrix with coherences between its charges is refused, and so is, when it is
-conserved strongly, a description spreading over several of its values. A system conserving
-nothing imposes nothing, not even the parity of fermions: to keep real fermions to states of
-definite parity, declare it, `Fermion(conserve = parity(N))`, see
-[Conserving a quantity](@ref).
+a local density matrix with coherences between its charges is refused, and so is a description
+spreading over several of its values when the quantity is conserved strongly. A system
+conserving nothing imposes nothing, not even the parity of fermions: to restrict real fermions
+to states of definite parity, declare it, `Fermion(conserve = parity(N))`, see [Conserving a
+quantity](@ref).
 
 ## Evolving and applying
 
 `evolve` takes the evolver of a mixed state, `-im * H` plus dissipators. Between jumps, the
-trajectory evolves under the effective operator ``-iH - \frac12 \sum_L L^\dagger L``, and a jump
+trajectory evolves under the effective operator ``-iH - \frac12 \sum_L L^\dagger L``. A jump
 happens at the time ``s`` where the probability of none, ``\exp(-\int_0^s r)``, reaches a number
-drawn at random, ``r = \sum_L \langle L^\dagger L\rangle`` being the rate of the jumps, taken
-linear over each step between its values at both ends; the operator ``L`` is drawn among those
-of the dissipators with its rate ``\langle L^\dagger L\rangle`` at that time, and the rest of the
-step drawn again, so that a step may hold several jumps. The trajectory is then brought back to
-its trace or, when the operators do not keep it, weighed by what they keep.
-Besides the error of the method of the steps, the average of the trajectories has one from the
-rate taken linear, which halving the step shows: a rate that rises and falls back within a
-step, nearly zero at both ends, draws no jump in it. An `ExactState{Trajectory}`, whose norm no
-truncation lowers, weighs its trajectory `:state` by the norm the evolution leaves over the
-probability drawn with, which corrects the rate taken linear where it is not zero, at the cost
-of weights different from one. A rate zero at both ends of a step but not within it still
-draws no jump there, and one nearly zero at both ends gives a few jumps of very large weights:
-take steps short enough for the rate. Its other trajectories carry no weight and are brought
-back to their trace, as on a `State`.
+drawn at random, ``r = \sum_L \langle L^\dagger L\rangle`` being the rate of the jumps, taken as
+linear over each step between its values at both ends. The operator ``L`` is drawn among those
+of the dissipators with its rate ``\langle L^\dagger L\rangle`` at that time, and the rest of
+the step is drawn again, so that a step may hold several jumps. The trajectory is then brought
+back to its trace or, when the operators do not keep it, weighed by what they keep. Besides the
+error of the method of the steps, the average of the trajectories has one from the rate taken as
+linear, which halving the step shows: a rate that rises and falls back within a step, nearly
+zero at both ends, draws no jump in it. An `ExactState{Trajectory}`, whose norm no truncation
+lowers, weighs its trajectory `:state` by the norm the evolution leaves divided by the
+probability used for the draw, which corrects the rate taken as linear where it is not zero, at
+the cost of weights different from one. A rate zero at both ends of a step but not within it
+still draws no jump there, and one nearly zero at both ends gives a few jumps of very large
+weights: take steps short enough for the rate. Its other trajectories carry no weight and are
+brought back to their trace, as on a `State`.
 
 ```julia
 L = -im * sum(X(i) for i in 1:4) + sum(Dissipator(sqrt(0.2) * Sp)(i) for i in 1:4)
@@ -1829,7 +1876,7 @@ qubits; `dephasing_dissipator(γ)` jumps to the eigenstates of the basis at the 
 `dephasing_dissipator(γ; jumps = :phases)` applies `Z` at the rate `γ / 2` on a qubit, which
 leaves the populations as they are. On an Ising ring of 8 qubits with disordered couplings in a
 transverse field, with ``\gamma = 0.1``, the second gave ``\langle Z_1 Z_5\rangle`` at
-``t = 3.2`` a spread 4 times smaller from one trajectory to another.
+``t = 3.2`` a spread from one trajectory to another 4 times smaller.
 
 The algebra of states acts on the kets, as for pure states: `t1 + t2` is a superposition, not a
 mixture, which prepares a state before any draw.
@@ -1869,7 +1916,11 @@ are small enough, `TMS_SAMPLES` prolongs a finished run, and the program launche
 at once
 shares them between the processes. A pure state prepared once, a ground state for instance,
 becomes the starting point of every trajectory by `ConvertState{Trajectory}()` after the phase
-that computes it. The value `:jumps` counts the jumps the dissipators of the `Evolve` phases drew
+that computes it.
+
+### Jumps
+
+The value `:jumps` counts the jumps the dissipators of the `Evolve` phases drew
 in the trajectory `:state` since a phase put it there, 0 before the first: `"jumps" => :jumps`
 gives their mean number, and `EachSample` that of each trajectory. The value `:jump_list` lists
 them, each as `(time, dissipator, kraus)`: its time, the dissipator as written and placed, as
@@ -1880,35 +1931,40 @@ them, each as `(time, dissipator, kraus)`: its time, the dissipator as written a
 `:jumps` and `:jump_list` belong to the run: no phase of a simulation making trajectories may set
 them.
 
+### Weights
+
 An operator that does not keep the trace, a `Gate(K)` of a `K` that is not unitary or a
 projection, a channel or an evolver that loses trace, changes the trace of the trajectory, which
-is its weight. The averages weigh each trajectory by it, their errors being those of a ratio of
-weighted means, `N_eff` saying how many trajectories count, and the column `log_weight` gives the
-logarithm of the mean weight, an estimate of the logarithm of the trace of the mixed state, with
-its error. Every row of a simulation of trajectories has that column, 0 before the trajectory,
-`EachSample` giving the weight of each, and the measurements may read it as the value
-`:log_weight`. The run carries the trace into that value at each step where it is far from one,
-so that it neither underflows nor overflows. Only the trajectory `:state` carries the weight: a
-phase changing the trace of another one is refused. `SaveState` saves the trajectory `:state`
-with its weight, which `LoadState` gives back to a trajectory loaded into `:state`. A local
-density matrix weighs the trajectory
-drawn from it by its trace, as the norm of a vector does.
+is its weight. The averages weigh each trajectory by it, and their errors are those of a ratio
+of weighted means; `N_eff` says how many trajectories count, and the column `log_weight` gives
+the logarithm of the mean weight, an estimate of the logarithm of the trace of the mixed state,
+with its error. Every row of a simulation of trajectories has that column, 0 before the
+trajectory, `EachSample` giving the weight of each, and the measurements may read it as the
+value `:log_weight`. The run carries the trace into that value at each step where it is far from
+one, so that it neither underflows nor overflows. Only the trajectory `:state` carries the
+weight: a phase changing the trace of another one is refused. `SaveState` saves the trajectory
+`:state` with its weight, which `LoadState` gives back to a trajectory loaded into `:state`. A
+local density matrix weighs the trajectory drawn from it by its trace, as the norm of a vector
+does.
 
 Every operation multiplies the trace of a trajectory by what it keeps of the trace of the mixed
 state, computed before it and not read on the ket it leaves: one for what keeps the trace, the
 sum of ``\langle K^\dagger K\rangle`` for a channel, ``\langle A^\dagger A\rangle`` for an
 operator ``A``, the probability of a result imposed, so that truncation and rounding are never a
-weight; a truncation keeps the trace. One exception, an evolution whose operators lose trace,
-whose weight has no closed form, takes the norm its steps leave, truncation included, as does a
-`PreMPO` given to `evolve` or `Evolve`, which is taken as it is: give the evolver itself.
+weight; a truncation keeps the trace. There is one exception: an evolution whose operators lose
+trace has no closed form for its weight, and takes the norm its steps leave, truncation
+included; so does a `PreMPO` given to `evolve` or `Evolve`, which is taken as it is: give the
+evolver itself.
+
+### Thermal states and postselection
 
 `thermalize` and `Thermalize` take a trajectory drawn from a mixed state, as
-`CreateState{Trajectory}(system, "FullyMixed")`, to ``e^{-\beta H/2} \psi`` normalized, its
-weight multiplied by the squared norm: the averages are those of the thermal state, and the mean
-weight is ``Z / \prod_i d_i``. The weights spread as ``\beta`` grows, which `N_eff` shows: at low
-temperature, few trajectories count. The value `:log_trace`, the logarithm of the weight of one
-trajectory, is refused in a measurement, its average not being that of the thermal state: the
-column `log_weight` gives it.
+`CreateState{Trajectory}(system, "FullyMixed")`, to ``e^{-\beta H/2} \psi`` normalized, and
+multiply its weight by the squared norm: the averages are those of the thermal state, and the
+mean weight is ``Z / \prod_i d_i``. The weights spread as ``\beta`` grows, which `N_eff` shows:
+at low temperature, few trajectories count. The value `:log_trace`, the logarithm of the weight
+of one trajectory, is refused in a measurement, since its average is not that of the thermal
+state: the column `log_weight` gives it.
 
 A result imposed by `collapse`, as `collapse(t, Z(1) => 1)` in an `Update`, multiplies the
 weight by its probability, a postselection whose probability `log_weight` then estimates. A
@@ -1920,6 +1976,8 @@ Outside a simulation, the trace of a trajectory is its weight: average `trace(t)
 and divide by the average of `trace(t)`. `thermalize` normalizes the trajectory it is given, as
 it does a mixed state: the weight is then the exponential of its `log_trace` times the trace the
 trajectory had.
+
+### With disorder
 
 With disorder, the function of `Realizations` returns the phases of the trajectory, from its
 `CreateState{Trajectory}` or `ConvertState{Trajectory}`: each sample is then one realization of
@@ -1959,11 +2017,11 @@ julia --threads=auto my_script.jl
 ```
 
 or `julia -t auto my_script.jl` for short; `--threads=4`, or `-t 4`, gives exactly four. The
-garbage collector then runs on as many threads from Julia 1.12 on, and on half as many
-before, which speeds up the runs, and they are what the `:blocks` mode below runs on. Started
-without them, Julia still runs the products of dense matrices on several cores, BLAS having
-threads of its own, but everything else on a single one. The threads of Julia are fixed when
-it starts: they cannot be added from within a program.
+garbage collector then runs on as many threads from Julia 1.12 on, and on half as many before,
+which speeds up the runs; these threads are also what the `:blocks` mode below runs on. Started
+without them, Julia still runs the products of dense matrices on several cores, since BLAS has
+threads of its own, but everything else on a single one. The threads of Julia are fixed when it
+starts: they cannot be added from within a program.
 
 **The BLAS library.** On `x86_64` machines running Linux or Windows, MKL, which replaces
 OpenBLAS for the products of dense matrices, is often faster, see [BLAS backend](@ref). This
@@ -2017,11 +2075,11 @@ changed as follows, each setting run once, two runs of the same setting differin
 | `:blocks` rather than `:dense`, with OpenBLAS | −7 to +60 % | −9 to +47 % |
 | `:blocks` rather than `:dense`, with MKL | +43 to +71 % | +19 to +48 % |
 
-The threads of Julia gain from the bond dimension 256 on, MKL most at the smallest, 64, and
+The threads of Julia bring a gain from bond dimension 256 on, MKL most at the smallest, 64, and
 `:blocks` costs most on dense tensors; leaving Strided on the threads of Julia changes nothing
 beyond the scatter of the runs.
 
-The documentations of Julia and of ITensors agree that the way to find the best settings is to
+The documentation of Julia and that of ITensors agree that the way to find the best settings is to
 try them on a few sweeps of your own calculation.
 
 ## BLAS backend
@@ -2039,7 +2097,7 @@ using MKL
 using TensorMixedStates
 ```
 
-MKL is not distributed for macOS nor for ARM machines, where OpenBLAS is the only option.
+MKL is not distributed for macOS or for ARM machines, where OpenBLAS is the only option.
 
 ## Long sums
 
@@ -2073,6 +2131,8 @@ own:
     adds a method to a function under its full name, as `TensorMixedStates.run_phase`, and
     imports a type it uses, as with `using TensorMixedStates: AbstractPhase`. The site types,
     the operators and the measurements of one's own are not concerned.
+
+The docstrings of these functions are gathered in [Extension interface](@ref).
 
 ## Site types of one's own
 
@@ -2112,7 +2172,7 @@ measure(mystate, [Nr, Trace])
 ```
 
 The names of the operators become constants of the module the declaration is in, the first time
-they are declared, which a package exports with its site type. The help of a site type, its
+they are declared; a package exports them with its site type. The help of a site type, its
 docstring, lists its operators in a section `# Operators`, as the site types of this package do,
 which the help of an operator, `?Nr`, gathers from every site type naming it:
 
@@ -2155,7 +2215,7 @@ case one taking all the fields in their order has to be kept.
 
 ### Free fermions
 
-A site holding fermions that are free under a quadratic hamiltonian gives their annihilation
+A site holding fermions that are free under a quadratic Hamiltonian gives their annihilation
 operators, one per species, by a method of `TensorMixedStates.fermion_species`, as `(C,)` for
 a `Fermion` and `(Cup, Cdn)` for an `Electron`. `slater_state` and `fermi_sea` then build its
 Slater determinants and Fermi seas, its local state `"0"` being the one with no fermion.
@@ -2176,7 +2236,7 @@ refused. A declaration is a method of the site type: declaring the same name aga
 site type replaces the first declaration, with the warning Julia gives when a method is
 overwritten in a script, and an error when a package is precompiled.
 
-Which name to share is a question of how many there are to count. A site with a single
+Which name to share depends on how many quantities there are to count. A site with a single
 number of particles calls it `N`, as `Fermion`, `Boson`, `Qboson`, `Qudit`, `Qubit` and
 `Spin` all do; a site holding several species names them apart, as `Electron` and `Tj` do
 with `Nup`, `Ndn` and `Ntot`, where a bare `N` would leave the reader guessing which one it
@@ -2214,10 +2274,11 @@ A measurement of your own is a function of the context, `"name" => c -> f(c.stat
 
 A phase of your own is a subtype of [`TensorMixedStates.AbstractPhase`](@ref) with the three
 fields every phase has, `name`, `time_start` and `final_measurements`. A phase made of steps
-gives [`TensorMixedStates.prepare_phase`](@ref), what its steps need, `step_count`, their
-number, and `run_step`, which makes one step and returns the simulation it leaves: the run
-measures, checkpoints, stops and resumes it between two steps, as it does the phases of the
-library. A field `measurements`, with `measurements_period`, is measured after the steps:
+defines [`TensorMixedStates.prepare_phase`](@ref), which prepares what its steps need,
+`step_count`, their number, and `run_step`, which makes one step and returns the simulation it
+leaves: the run measures, checkpoints, stops and resumes it between two steps, as it does the
+phases of the library. A field `measurements`, with `measurements_period`, is measured after the
+steps:
 
 ```julia
 using TensorMixedStates, .Qubits
@@ -2243,13 +2304,13 @@ runTMS(SimData(name = "kicks", phases = [
 ```
 
 `Simulation(sim, state, time; values...)` gives the simulation another state, and possibly
-another time and values, and `sim.rng` is the generator of random numbers of the run, which
-its checkpoints keep. A phase of a single call gives instead
-[`TensorMixedStates.run_phase`](@ref), called with the number of steps a resumed run has already
-done, and calls [`TensorMixedStates.step_done`](@ref) at the end of each of its steps, which
-measures, checkpoints and stops the run there. One going on from another state than the one it
-measures, as a search measuring its eigenvector divided by its trace, gives `step_done` the
-simulation holding the state it goes on from as `resume_from`, the one a resumed run starts
+another time and values, and `sim.rng` is the generator of random numbers of the run, which its
+checkpoints keep. A phase of a single call defines [`TensorMixedStates.run_phase`](@ref)
+instead, called with the number of steps a resumed run has already done, and calls
+[`TensorMixedStates.step_done`](@ref) at the end of each of its steps, which measures,
+checkpoints and stops the run there. A phase going on from a state other than the one it
+measures, as a search measuring its eigenvector divided by its trace, passes `step_done`, as
+`resume_from`, the simulation holding the state it goes on from, which a resumed run starts
 again from.
 
 A phase providing values to the measurements, as `:energy`, names them by a method of
@@ -2262,9 +2323,9 @@ a type of its own, is an [`Update`](@ref) phase.
 An evolution goes through [`TensorMixedStates.evolve_step`](@ref), whose method is chosen by the
 type of its `algo`: a method of evolution of your own is a subtype of
 [`TensorMixedStates.EvolutionAlgorithm`](@ref) with a method of `evolve_step`, which makes one
-step, and which `evolve`, `thermalize` and their phases then take as they take `Tdvp`, the time
-functions of an evolver depending on time being those of its `PreMPO`, `pre.functions`. Two
-steps of `Tdvp` of half the length make one:
+step; `evolve`, `thermalize` and their phases then take it as they take `Tdvp`. The time
+functions of an evolver depending on time are those of its `PreMPO`, `pre.functions`. Two steps
+of `Tdvp` of half the length make one:
 
 ```julia
 using TensorMixedStates, .Qubits
@@ -2293,9 +2354,9 @@ which `ground_state`, `steady_state` and their phases then take as they take `Dm
 ## Destinations of one's own
 
 A destination of the measurements is a subtype of [`TensorMixedStates.Destination`](@ref),
-compared by value, which `open` opens once and which is then given each row of values by
-[`TensorMixedStates.write_row`](@ref), and closed at the end of the run. A destination printing
-the time and the values on a line:
+compared by value: `open` opens it once, [`TensorMixedStates.write_row`](@ref) then gives it
+each row of values, and it is closed at the end of the run. A destination printing the time and
+the values on a line:
 
 ```julia
 using TensorMixedStates, .Qubits
@@ -2327,18 +2388,19 @@ subtype of [`TensorMixedStates.AbstractState`](@ref)`{R}` with a field `system` 
 `Pure`, `Mixed` or `Trajectory`, which `TensorMixedStates.representation(state)` gives, says
 what the state is, and so what the results of a program mean; the backend says how it is held
 and computed, which leaves the results unchanged up to the approximations it makes.
-`SimData(backend = MyState)`
-makes the states of the `CreateState` phases of a program on your backend without changing its
-phases, which then need the methods below, a state of a representation the backend does not
-hold being refused; `CreateState(…; backend = MyState)` does it for one phase,
-besides a phase of your own creating the state, see [Phases of one's own](@ref own-phases).
-TMS reads that system to save the state, to choose the threading, to log what weakening
-changes, and to put the reference of `Fidelity` or `Overlap` on the system of the measured
-state. It need not be the one the state keeps its tensors on: a mixed state held as a pure state
-on a doubled system, a purification, has the system of its physical sites in `system`, and the
-doubled one in a field of its own.
+`SimData(backend = MyState)` makes the states of the `CreateState` phases of a program on your
+backend without changing its phases, which then need the methods below; a state of a
+representation the backend does not hold is refused, and `CreateState(…; backend = MyState)`
+does it for one phase, besides a phase of your own creating the state, see [Phases of one's
+own](@ref own-phases). TMS reads that system to save the state, to choose the threading, to log
+what weakening changes, and to put the reference of `Fidelity` or `Overlap` on the system of the
+measured state. It need not be the one the state keeps its tensors on: a mixed state held as a
+pure state on a doubled system, a purification, has the system of its physical sites in
+`system`, and the doubled one in a field of its own.
 
-The phases and the measurements reach the state through the methods you give:
+The phases and the measurements reach the state through the methods you give, below.
+
+### Conversions
 
 - `MyState(state::State; limits)` and `State(state::MyState; limits)` convert the state from an
   MPS and to one, for `CreateState`, which takes a state to the backend of the simulation unless
@@ -2357,13 +2419,15 @@ The phases and the measurements reach the state through the methods you give:
   refused for `Pure`;
 - `TensorMixedStates.ignored_options(state::MyState)` lists the options of the phases, among
   `:algo`, `:limits` and `:mpo_limits`, that the backend accepts without use, which a run notes
-  in its log when a phase gives them (none by default);
+  in its log when a phase gives them (none by default).
+
+### Measuring, applying, evolving, searching
+
 - `TensorMixedStates.expect_value(state, op::TensorMixedStates.IndexedOp)` computes the
   expectation value of an operator placed on sites, normalised by the trace, as a complex
-  number, which `expect`, `measure`, and so `output`, ask for, those of the operators of one
-  site and of the pairs of them included, making the value of a Hermitian operator real. The
-  operator is given as the user wrote it, on the physical sites, which [`map_sites`](@ref)
-  places on another system;
+  number. `expect`, `measure`, and so `output`, ask for it, for operators of one site and pairs
+  of them too, and make the value of a Hermitian operator real. The operator is given as the
+  user wrote it, on the physical sites, which [`map_sites`](@ref) places on another system;
 - `apply(op::TensorMixedStates.IndexedOp, state; kwargs...)` applies the gates of a `Gates`
   phase, at its first step;
 - [`TensorMixedStates.prepared_evolver`](@ref)`(state::MyState, evolver, mpo_limits; duration)`
@@ -2380,13 +2444,16 @@ The phases and the measurements reach the state through the methods you give:
   `thermalize(hamiltonian, beta, state::MyState; kwargs...)` gives the thermal state, which the
   `Thermalize` phase calls one step at a time, with `nsteps = 1`, the number of the step and
   `total_beta`, the `beta` of the whole phase; for a trajectory, it takes the ket, normalized at
-  the first step only as a mixed state is, to ``e^{-\beta H/2}\psi`` normalized, `log_trace`
-  being the logarithm of the squared norm of ``e^{-\beta H/2}\psi``, and the phase adds to the
-  weight the trace before the first step and `log_trace`;
+  the first step only, as a mixed state is, to ``e^{-\beta H/2}\psi`` normalized, with
+  `log_trace` the logarithm of the squared norm of ``e^{-\beta H/2}\psi``, and the phase adds to
+  the weight the trace before the first step and `log_trace`;
 - `entanglement_spectrum(state::MyState, cut)` gives the spectrum across a cut, and
   `TensorMixedStates.spectrum_head(state::MyState, cut, n)` its `n` largest values for
   `EntanglementSpectrum(cut, n)`, the first `n` of the whole spectrum unless the backend finds
-  them without the others, as `GaussianState` does;
+  them without the others, as `GaussianState` does.
+
+### Saving
+
 - `TensorMixedStates.write_state(group, state)` and
   `TensorMixedStates.read_state(::Type{MyState}, group, sites)` save the state and read it back,
   for `save_state`, `load_state`, `SaveState`, `LoadState` and the checkpoints: the first writes
@@ -2398,8 +2465,10 @@ The phases and the measurements reach the state through the methods you give:
   HDF5, and reads it back with `read_state(State{Pure}, group["inner"], sites)`, given the
   sites it lies on.
 
-A backend of trajectories, `AbstractState{Trajectory}`, draws them with the code of TMS, its
-state holding the ket of the trajectory, whose trace is its weight: its methods of `apply` and
+### Trajectories
+
+A backend of trajectories, `AbstractState{Trajectory}`, draws them with the code of TMS. Its
+state holds the ket of the trajectory, whose trace is its weight, and its methods of `apply` and
 `prepared_evolver` return `TensorMixedStates.trajectory_applied(op, state, limits)`, with `rng`
 for a channel, and `TensorMixedStates.trajectory_evolver(state, terms, mpo_limits; duration)`,
 which call:
@@ -2422,6 +2491,8 @@ pre, state, …)`, `algo` a `Tdvp` or an `ApproxW`, which a method typing the st
 What is not linear in the density matrix, `purity`, `von_neumann_entropy`, `variance` and the
 like, is measured on the normalised ket of each trajectory by methods of the backend, as
 `ExactState` has, typed `MyState{Trajectory}`.
+
+### What follows from what
 
 The measurements of the library go through `trace`, `norm`, `entanglement_entropy` and the
 like: a state gets what its type has a method for, and a measurement or a phase it does not
@@ -2543,11 +2614,11 @@ mixed state is refused by `ground_state`: search the pure state and mix it. `gro
 | `partial_trace(state, positions; keepers = true)` | `partial_trace(state; keep = positions)` |
 | `:sweep` in a list of measurements | `:step` |
 
-The value of a Hermitian operator is real, its imaginary part dropped with a warning when it is
-more than rounding, and that of an operator that is not Hermitian is complex, whatever the state:
-the columns of a file do not depend on it. For the same reason, `Trace` is complex. `expect`,
-`expect1` and `expect2` follow that rule, where 1.x gave the complex numbers computed, which
-`complex = true` gives.
+The value of a Hermitian operator is real: its imaginary part is dropped, with a warning when it
+is more than rounding, and that of an operator that is not Hermitian is complex, whatever the
+state: the columns of a file do not depend on it. For the same reason, `Trace` is complex.
+`expect`, `expect1` and `expect2` follow that rule, where 1.x gave the complex numbers computed,
+which `complex = true` gives.
 
 A list of measurements given to `measure` is one list: `measure(state, [Measure(…),
 Measure(…)])` measures the two as one, where 1.x returned a group for each. A measurement
@@ -2579,17 +2650,17 @@ is now `measure(state, m)`, and `measure(state, [m])` gives the pair.
 | `graph_state(graph)` | `graph_state(system, graph)`, the system first as for the other prepared states, `others` for its sites in no edge |
 | `CreateState(type = Pure(), …)` | `CreateState(type = Pure, …)`, the type as in `State{Pure}`, by default that of a `State` given |
 
-The data files are tables: a line naming the columns, then a line per time measured.
-`sim.data` holds the rows of each `Data` destination, a row reading a value by its name,
-`row["X(1)"]`, and the rows a table with the columns of the data files, which `data_to_frame`
-and `DataFrame` take.
+The data files are tables: a line naming the columns, then a line per time measured. `sim.data`
+holds the rows of each `Data` destination; a row reads a value by its name, `row["X(1)"]`, and
+the rows form a table with the columns of the data files, which `data_to_frame` and `DataFrame`
+take.
 
-A phase of one's own is a subtype of `TensorMixedStates.AbstractPhase`, which replaces the
-union `Phases`, with the fields `name`, `time_start` and `final_measurements`, and it runs by
+A phase of one's own is a subtype of `TensorMixedStates.AbstractPhase`, which replaces the union
+`Phases`, with the fields `name`, `time_start` and `final_measurements`, and it runs by
 `run_phase(phase, sim, done)`, or step by step by `prepare_phase`, `step_count` and `run_step`,
-see [Extending TMS](extending.md). `run_steps`, `resume_step` and `Algo` are gone,
-`TensorMixedStates.EvolutionAlgorithm` and `TensorMixedStates.SearchAlgorithm` taking the place
-of the last.
+see [Extending TMS](extending.md). `run_steps`, `resume_step` and `Algo` are gone;
+`TensorMixedStates.EvolutionAlgorithm` and `TensorMixedStates.SearchAlgorithm` take the place of
+the last.
 
 ## Operators, sites and states
 
@@ -2624,7 +2695,7 @@ Some results change without any edit beyond those above:
 - **The truncation.** A field of `Limits` left out takes the default of the function the limits
   are given to, almost everywhere the cutoff `1e-26`, which discards the singular values below
   1e-13 of the norm, what rounding leaves, where 1.x kept everything. The bond dimensions are
-  smaller, the results differing at the level of rounding. `Limits(maxdim = 50)` truncates at
+  smaller, and the results differ at the level of rounding. `Limits(maxdim = 50)` truncates at
   `1e-26` as well, and `Limits(cutoff = 0)` keeps everything.
 - **`Tdvp`** enlarges the bonds of a state whose bond dimension is below both 5 and `maxdim`
   before a step, which makes an evolution from a product state much more precise, and
@@ -2762,7 +2833,7 @@ The articles the methods of TMS come from, each with what it gives TMS. To cite 
 - J. Cui, J. I. Cirac and M. C. Bañuls, *Variational Matrix Product Operators for the Steady
   State of Dissipative Quantum Systems*, Phys. Rev. Lett. 114, 220601 (2015),
   [doi:10.1103/PhysRevLett.114.220601](https://doi.org/10.1103/PhysRevLett.114.220601),
-  [arXiv:1501.06786](https://arxiv.org/abs/1501.06786): `steady_state`, by dmrg on
+  [arXiv:1501.06786](https://arxiv.org/abs/1501.06786): `steady_state`, by DMRG on
   ``L^\dagger L``.
 
 ## Gaussian states
@@ -2877,4 +2948,221 @@ The articles the methods of TMS come from, each with what it gives TMS. To cite 
   weights*, Comput. Stat. 31, 1305 (2016),
   [doi:10.1007/s00180-015-0637-z](https://doi.org/10.1007/s00180-015-0637-z): the third moments
   of the samples updated sample after sample, for `skew(c)`.
+
+# Sections of the reference
+
+### Time dependent evolvers
+
+For time evolution, it may be useful to have time dependent operators. In TMS, a time dependent
+operator is a vector of terms, each an operator with its function of time, `A => f`, or an
+operator alone when it does not depend on time: `[A, B => g]` is ``A + g(t) B``. For example,
+to describe
+
+```math
+    h(t) = - e^{-t} \sum_{i=1}^{n-1} \sigma_x^i \sigma_x^{i+1} - \sin(t) \sum_{i=1}^n \sigma_z^i
+```
+we use
+
+```@setup algorithms
+using TensorMixedStates
+using .Qubits
+n = 6
+```
+
+```@example algorithms
+hs = -im * [ -sum(X(i)X(i+1) for i in 1:n-1), -sum(Z(i) for i in 1:n)]
+evolver = [ hs[1] => t -> exp(-t), hs[2] => t -> sin(t) ]
+nothing # hide
+```
+
+The evolver is given to `evolve` or to an `Evolve` phase as any other evolver:
+
+```julia
+evolve(evolver, duration, initial_state; nsteps = 100, time = 0)
+```
+
+The functions are read at `time`, the time the evolution starts at, plus the time of each step;
+an `Evolve` phase gives them the time of the simulation. `PreMPO(initial_state, evolver)`
+prepares the evolver once for several calls, its functions kept.
+
+`Tdvp`, and `ApproxW` of order 1 or 2, take each function at the middle of each time step,
+which limits them to an error of order ``\tau^2`` in the time step ``\tau``. `ApproxW` of
+order 3 or 4 keeps the error of its order: each step is made of two exponentials, each of the
+evolver with its functions combined from their values at the two points of the Gauss
+quadrature of the step, ``t + (1/2 \mp \sqrt{3}/6)\,\tau``, with the weights
+``(3 \pm 2\sqrt{3})/12``. This is the commutator-free Magnus integrator of order 4 of Blanes
+and Moan, and a step costs twice as much as with a single exponential. One of the weights is
+negative: a dissipator whose rate varies by a factor of more than 13.9 between the two points
+gets a negative rate in one of the two exponentials, and the step must then be shortened.
+
+The time functions take real values. A complex one is written as its real and imaginary
+parts, each with its own term, ``f(t) A = \mathrm{Re} f(t)\, A + \mathrm{Im} f(t)\, (i A)``.
+A drive ``\Omega (e^{i\omega t} \sigma^+ + e^{-i\omega t} \sigma^-)`` is thus
+
+```julia
+hs = -im * [ Ω * X(1), -Ω * Y(1) ]
+evolver = [ hs[1] => t -> cos(ω * t), hs[2] => t -> sin(ω * t) ]
+```
+
+```@docs
+evolve
+```
+
+
+## Real and complex values
+
+The value of an operator is real when the operator is Hermitian, which is tested numerically,
+and complex otherwise, whatever the state, so that the columns of a file do not change during a
+run. A pair `(A, B)` is Hermitian when `A` and `B` are, commute on a site and are not both
+fermionic: `(X, Y)`, whose diagonal is ``\langle XY \rangle = i \langle Z \rangle``, is
+complex. The imaginary part of the value of a Hermitian operator is dropped, with a warning when
+it is more than rounding, which a density matrix that lost its hermiticity gives; a simulation
+gathers these warnings into one at the end of each phase. `Trace`, `TraceDeviation`, `Overlap`
+and `ReducedDensityMatrix` are complex, the other measurements of the library are real, and a
+function of the context gives what it returns.
+
+`expect`, `expect1` and `expect2` give their values by the same rule. With `complex = true`,
+they give the complex numbers computed, imaginary parts included, which a list of
+measurements gets through a function: `"x" => c -> expect(c.state, X(1); complex = true)`.
+
+
+## Two copies of the state
+
+The quantities quadratic in the density matrix are inner products of the density matrix with
+itself through a channel or a generator, see [`inner`](@ref), each a contraction as `expect`
+makes on a density matrix:
+
+| quantity | written as |
+|:---|:---|
+| ``\mathrm{tr}\,\rho^2`` | `inner(ρ, ρ)` |
+| ``\mathrm{tr}(\rho K \rho K^\dagger)`` | `inner(ρ, Gate(K), ρ)` |
+| ``\mathrm{tr}(A \rho^2)``, `A` Hermitian | `inner(ρ, Evolver(A / 2), ρ)` |
+
+Divided by ``\mathrm{tr}\,\rho^2``, the second is, for `K` a product of operators on two sites, a
+Rényi-2 correlator of the mixed state, and the third the mean value of `A` in
+``\rho^2 / \mathrm{tr}\,\rho^2``, which virtual distillation estimates; for an `A` that is not
+Hermitian, the third gives that of its Hermitian part. A list of measurements takes them through
+a function:
+
+```julia
+"C2" => c -> inner(c.state, Gate(X(1) * X(5)), c.state) / inner(c.state, c.state)
+```
+
+
+## [Output](@id measure-output)
+
+`output` takes measurements and writes them to destinations, as the phases of `runTMS` do with
+their `measurements`, given as pairs `destination => measurements`. The destinations are
+
+- a file name: a text table, a line naming the columns, then a line per time measured, the
+  numbers written with the format of the simulation, `SimData(format = "%.13g")` by default. A
+  file holds one list of measurements, and another list needs another file. Its columns are
+  those of its first line: a value that changes its cells later, as that of a state named after
+  it, missing at first, needs a JSON Lines file.
+
+  ```julia
+  "magnetization" => [X, Z(1)]
+  ```
+
+- `"stdout"` or `"-"`, and `"stderr"`: a text table on the stream, written again with its new
+  columns when the list changes; `""` writes nothing.
+
+- a file name ending in `.jsonl`: JSON Lines, an object for each time measured, written as it
+  is measured, the time and each measurement under its name, a vector as an array, a matrix as
+  the array of its rows and a complex number as an object, as
+  `{"time":0.1,"X":[0.5,0.5],"Trace":{"re":1.0,"im":0.0}}`. A name ending in `.json` gives the
+  array of these objects, a JSON document whose closing bracket is written when the run ends.
+
+  ```julia
+  "data.jsonl" => [Purity, X(2)Z(3), (X, Y)]
+  ```
+
+- `Data(name)`: the rows are kept in memory, in the `data` of the `Simulation` that `runTMS`
+  returns, each holding the time and then the pairs `name => value` measured; `row["X(1)"]`
+  reads a value as it was measured, and a cell of it by its column, below, `row["Z(2)"]` for the
+  value `Z` of every site. The rows are also a table, of the package `Tables.jl`, whose columns
+  are those of a text table of the same measurements, below, which `DataFrame(rows)` and
+  `data_to_frame(rows)` take after `using DataFrames`, and `CSV.write(file, rows)` after
+  `using CSV`.
+
+  ```julia
+  Data("mydata") => [TraceDeviation, X(1), Y]
+  ```
+
+- a `TensorMixedStates.Destination` of one's own.
+
+The columns of a table are `time`, then a column per value: the name of the measurement, as
+`X(1)*X(3)` for an operator placed on sites, `X(i)` for each site of an operator of one site,
+`X(i)Y(j)` for each pair of sites of a pair, `m(i)` and `m(i,j)` when they are named `m`,
+`m[i]` and `m[i,j]` for the entries of a vector or of a matrix of another measurement, and
+`m.field` for those of a named tuple. A complex value takes the two columns `Re(m)` and
+`Im(m)`. The files `runTMS` writes itself in the directory of the simulation cannot be
+destinations: `log`, `stop`, `restart`, `error`, `running`, `stamp`, `description`, `prog.jl`,
+`prog_args.json`, `lock`, the checkpoint files and those of the directory `prog`, and with
+samples `branch.h5`, `queue.json`, `merged.jls` and the directories `parts` and `pending`.
+
+```julia
+mysim = runTMS(simdata)
+rows = mysim.data["mydata"]
+rows[end]["X(1)"]           # the last value of X(1)
+df = data_to_frame(rows)    # with using DataFrames, the same as DataFrame(rows)
+```
+
+```@docs
+output
+log_message
+TensorMixedStates.Destination
+```
+
+### How the MPO is built, and what it costs
+
+When it builds an MPO, TMS compacts the operator: its terms of several sites are gathered into
+blocks of channels in which they share what they have in common, and the operators of each site
+are compared through their matrices on the sites of the system, so that `X*Y` and `im * Z` on a
+qubit, or `N` and `(1 - Z) / 2`, are known to be related. The MPO keeps the triangular form: one
+channel runs along the chain for the terms not yet started, another for those already finished,
+and in between each link has as many channels as the rank of the operator across it, once its
+parts that are the identity on either side are taken out. No MPO of this form has fewer.
+
+For an operator whose terms are short-range, this is what one channel per term gives already:
+the Ising chain `sum(Z(i)Z(i+1) for i in 1:n-1)` has bond dimension 3 whatever the number of
+sites. For a long-range one, the difference is large. Measured on
+`sum(Z(i)Z(j) for i in 1:n-1 for j in i+1:n)`:
+
+| sites | terms | one channel per term | compacted |
+|------:|------:|---------------------:|----------:|
+| 10    | 45    | 27                   | 3         |
+| 20    | 190   | 102                  | 3         |
+| 40    | 780   | 402                  | 3         |
+
+Three channels is also what `ITensorMPS`' `OpSum` finds there, with an SVD. Each term of a time
+dependent evolver is compacted on its own, so that it keeps its time function, and changing
+the coefficients from one step to the next rebuilds the tensors of the MPO alone.
+
+A product of sums would develop into as many terms as the product of theirs: the moment `M^4` of
+`M = sum(Z(i) for i in 1:n)` has of order n⁴. When that outnumbers the terms of its factors
+together, TMS builds it from the MPOs of its factors instead, multiplied site by site and
+compacted the same way, equal factors in a row by squaring, `H^4` being `(H^2)^2`; on a density
+matrix, a gate or a dissipator of an operator of many terms is made likewise of its sides `Kρ`
+and `ρK†`. The cost is then linear in the number of sites: `expect(ψ, M^4)` on 24 sites takes
+0.01 s, where its 10 903 terms took 2.2 s. The same algebra is at hand on the `PreMPO`s
+themselves: `pre'`, `a * b`, `a ^ p`, `a + b`, `a - b`, `c * a` and `sum(v)`.
+
+Two things follow from it in practice:
+
+- The WI and WII approximations of [`ApproxW`](@ref) need the triangular form, and their error,
+  of order τ², depends on how the operator is split into terms, not on the operator alone.
+  Compacting keeps the first and the last site of every term, unless an operator of a site is a
+  combination of other ones and of the identity there, as `N` when `Z` is used too, or `N` with
+  the Jordan-Wigner strings `F` of fermions: part of a term then goes to terms of fewer sites,
+  and the approximations change, while remaining of the same order.
+- `expect` prepares the operator it measures, compacted, at each call, and a `Measure` keeps
+  that preparation for the calls of `measure` that follow: on a long-range operator measured
+  many times, a `Measure` built once saves most of the cost, as a `PreMPO` does for the MPO of
+  an evolver.
+
+```@docs
+PreMPO
+make_mpo
+```
 
