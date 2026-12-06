@@ -63,7 +63,7 @@ measure(mystate, [Nr, Trace])
 ```
 
 The names of the operators become constants of the module the declaration is in, the first time
-they are declared, which a package exports with its site type. The help of a site type, its
+they are declared; a package exports them with its site type. The help of a site type, its
 docstring, lists its operators in a section `# Operators`, as the site types of this package do,
 which the help of an operator, `?Nr`, gathers from every site type naming it:
 
@@ -106,7 +106,7 @@ case one taking all the fields in their order has to be kept.
 
 ### Free fermions
 
-A site holding fermions that are free under a quadratic hamiltonian gives their annihilation
+A site holding fermions that are free under a quadratic Hamiltonian gives their annihilation
 operators, one per species, by a method of `TensorMixedStates.fermion_species`, as `(C,)` for
 a `Fermion` and `(Cup, Cdn)` for an `Electron`. `slater_state` and `fermi_sea` then build its
 Slater determinants and Fermi seas, its local state `"0"` being the one with no fermion.
@@ -127,7 +127,7 @@ refused. A declaration is a method of the site type: declaring the same name aga
 site type replaces the first declaration, with the warning Julia gives when a method is
 overwritten in a script, and an error when a package is precompiled.
 
-Which name to share is a question of how many there are to count. A site with a single
+Which name to share depends on how many quantities there are to count. A site with a single
 number of particles calls it `N`, as `Fermion`, `Boson`, `Qboson`, `Qudit`, `Qubit` and
 `Spin` all do; a site holding several species names them apart, as `Electron` and `Tj` do
 with `Nup`, `Ndn` and `Ntot`, where a bare `N` would leave the reader guessing which one it
@@ -165,10 +165,11 @@ A measurement of your own is a function of the context, `"name" => c -> f(c.stat
 
 A phase of your own is a subtype of [`TensorMixedStates.AbstractPhase`](@ref) with the three
 fields every phase has, `name`, `time_start` and `final_measurements`. A phase made of steps
-gives [`TensorMixedStates.prepare_phase`](@ref), what its steps need, `step_count`, their
-number, and `run_step`, which makes one step and returns the simulation it leaves: the run
-measures, checkpoints, stops and resumes it between two steps, as it does the phases of the
-library. A field `measurements`, with `measurements_period`, is measured after the steps:
+defines [`TensorMixedStates.prepare_phase`](@ref), which prepares what its steps need,
+`step_count`, their number, and `run_step`, which makes one step and returns the simulation it
+leaves: the run measures, checkpoints, stops and resumes it between two steps, as it does the
+phases of the library. A field `measurements`, with `measurements_period`, is measured after the
+steps:
 
 ```julia
 using TensorMixedStates, .Qubits
@@ -194,13 +195,13 @@ runTMS(SimData(name = "kicks", phases = [
 ```
 
 `Simulation(sim, state, time; values...)` gives the simulation another state, and possibly
-another time and values, and `sim.rng` is the generator of random numbers of the run, which
-its checkpoints keep. A phase of a single call gives instead
-[`TensorMixedStates.run_phase`](@ref), called with the number of steps a resumed run has already
-done, and calls [`TensorMixedStates.step_done`](@ref) at the end of each of its steps, which
-measures, checkpoints and stops the run there. One going on from another state than the one it
-measures, as a search measuring its eigenvector divided by its trace, gives `step_done` the
-simulation holding the state it goes on from as `resume_from`, the one a resumed run starts
+another time and values, and `sim.rng` is the generator of random numbers of the run, which its
+checkpoints keep. A phase of a single call defines [`TensorMixedStates.run_phase`](@ref)
+instead, called with the number of steps a resumed run has already done, and calls
+[`TensorMixedStates.step_done`](@ref) at the end of each of its steps, which measures,
+checkpoints and stops the run there. A phase going on from a state other than the one it
+measures, as a search measuring its eigenvector divided by its trace, passes `step_done`, as
+`resume_from`, the simulation holding the state it goes on from, which a resumed run starts
 again from.
 
 A phase providing values to the measurements, as `:energy`, names them by a method of
@@ -213,9 +214,9 @@ a type of its own, is an [`Update`](@ref) phase.
 An evolution goes through [`TensorMixedStates.evolve_step`](@ref), whose method is chosen by the
 type of its `algo`: a method of evolution of your own is a subtype of
 [`TensorMixedStates.EvolutionAlgorithm`](@ref) with a method of `evolve_step`, which makes one
-step, and which `evolve`, `thermalize` and their phases then take as they take `Tdvp`, the time
-functions of an evolver depending on time being those of its `PreMPO`, `pre.functions`. Two
-steps of `Tdvp` of half the length make one:
+step; `evolve`, `thermalize` and their phases then take it as they take `Tdvp`. The time
+functions of an evolver depending on time are those of its `PreMPO`, `pre.functions`. Two steps
+of `Tdvp` of half the length make one:
 
 ```julia
 using TensorMixedStates, .Qubits
@@ -244,9 +245,9 @@ which `ground_state`, `steady_state` and their phases then take as they take `Dm
 ## Destinations of one's own
 
 A destination of the measurements is a subtype of [`TensorMixedStates.Destination`](@ref),
-compared by value, which `open` opens once and which is then given each row of values by
-[`TensorMixedStates.write_row`](@ref), and closed at the end of the run. A destination printing
-the time and the values on a line:
+compared by value: `open` opens it once, [`TensorMixedStates.write_row`](@ref) then gives it
+each row of values, and it is closed at the end of the run. A destination printing the time and
+the values on a line:
 
 ```julia
 using TensorMixedStates, .Qubits
@@ -278,16 +279,15 @@ subtype of [`TensorMixedStates.AbstractState`](@ref)`{R}` with a field `system` 
 `Pure`, `Mixed` or `Trajectory`, which `TensorMixedStates.representation(state)` gives, says
 what the state is, and so what the results of a program mean; the backend says how it is held
 and computed, which leaves the results unchanged up to the approximations it makes.
-`SimData(backend = MyState)`
-makes the states of the `CreateState` phases of a program on your backend without changing its
-phases, which then need the methods below, a state of a representation the backend does not
-hold being refused; `CreateState(…; backend = MyState)` does it for one phase,
-besides a phase of your own creating the state, see [Phases of one's own](@ref own-phases).
-TMS reads that system to save the state, to choose the threading, to log what weakening
-changes, and to put the reference of `Fidelity` or `Overlap` on the system of the measured
-state. It need not be the one the state keeps its tensors on: a mixed state held as a pure state
-on a doubled system, a purification, has the system of its physical sites in `system`, and the
-doubled one in a field of its own.
+`SimData(backend = MyState)` makes the states of the `CreateState` phases of a program on your
+backend without changing its phases, which then need the methods below; a state of a
+representation the backend does not hold is refused, and `CreateState(…; backend = MyState)`
+does it for one phase, besides a phase of your own creating the state, see [Phases of one's
+own](@ref own-phases). TMS reads that system to save the state, to choose the threading, to log
+what weakening changes, and to put the reference of `Fidelity` or `Overlap` on the system of the
+measured state. It need not be the one the state keeps its tensors on: a mixed state held as a
+pure state on a doubled system, a purification, has the system of its physical sites in
+`system`, and the doubled one in a field of its own.
 
 The phases and the measurements reach the state through the methods you give, below.
 
@@ -316,10 +316,9 @@ The phases and the measurements reach the state through the methods you give, be
 
 - `TensorMixedStates.expect_value(state, op::TensorMixedStates.IndexedOp)` computes the
   expectation value of an operator placed on sites, normalised by the trace, as a complex
-  number, which `expect`, `measure`, and so `output`, ask for, those of the operators of one
-  site and of the pairs of them included, making the value of a Hermitian operator real. The
-  operator is given as the user wrote it, on the physical sites, which [`map_sites`](@ref)
-  places on another system;
+  number. `expect`, `measure`, and so `output`, ask for it, for operators of one site and pairs
+  of them too, and make the value of a Hermitian operator real. The operator is given as the
+  user wrote it, on the physical sites, which [`map_sites`](@ref) places on another system;
 - `apply(op::TensorMixedStates.IndexedOp, state; kwargs...)` applies the gates of a `Gates`
   phase, at its first step;
 - [`TensorMixedStates.prepared_evolver`](@ref)`(state::MyState, evolver, mpo_limits; duration)`
@@ -336,9 +335,9 @@ The phases and the measurements reach the state through the methods you give, be
   `thermalize(hamiltonian, beta, state::MyState; kwargs...)` gives the thermal state, which the
   `Thermalize` phase calls one step at a time, with `nsteps = 1`, the number of the step and
   `total_beta`, the `beta` of the whole phase; for a trajectory, it takes the ket, normalized at
-  the first step only as a mixed state is, to ``e^{-\beta H/2}\psi`` normalized, `log_trace`
-  being the logarithm of the squared norm of ``e^{-\beta H/2}\psi``, and the phase adds to the
-  weight the trace before the first step and `log_trace`;
+  the first step only, as a mixed state is, to ``e^{-\beta H/2}\psi`` normalized, with
+  `log_trace` the logarithm of the squared norm of ``e^{-\beta H/2}\psi``, and the phase adds to
+  the weight the trace before the first step and `log_trace`;
 - `entanglement_spectrum(state::MyState, cut)` gives the spectrum across a cut, and
   `TensorMixedStates.spectrum_head(state::MyState, cut, n)` its `n` largest values for
   `EntanglementSpectrum(cut, n)`, the first `n` of the whole spectrum unless the backend finds
@@ -359,8 +358,8 @@ The phases and the measurements reach the state through the methods you give, be
 
 ### Trajectories
 
-A backend of trajectories, `AbstractState{Trajectory}`, draws them with the code of TMS, its
-state holding the ket of the trajectory, whose trace is its weight: its methods of `apply` and
+A backend of trajectories, `AbstractState{Trajectory}`, draws them with the code of TMS. Its
+state holds the ket of the trajectory, whose trace is its weight, and its methods of `apply` and
 `prepared_evolver` return `TensorMixedStates.trajectory_applied(op, state, limits)`, with `rng`
 for a channel, and `TensorMixedStates.trajectory_evolver(state, terms, mpo_limits; duration)`,
 which call:
