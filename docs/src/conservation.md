@@ -1,6 +1,6 @@
 # Conserving a quantity
 
-A site can be told that a quantity is conserved. The indices it draws then carry that charge,
+A site can be told that a quantity is conserved. The indices of the site then carry that charge,
 the tensors become block sparse, and a contraction only pairs blocks whose charges agree,
 which makes a large computation smaller and faster, see [What it saves](@ref). In exchange a
 state is confined to the sector it was built in.
@@ -48,8 +48,8 @@ QN("N",-1)
 
 `X` connects the two states of a qubit in both directions at once, so under
 `Qubit(conserve = N)` it has no flux: `apply`, `collapse`, an evolution or a search refuse it.
-Under `Qubit(conserve = parity(N))` it has one, `QN("parity(N)",1,2)`, the two differences
-becoming the same one modulo 2.
+Under `Qubit(conserve = parity(N))` it has one, `QN("parity(N)",1,2)`, since the two differences
+are equal modulo 2.
 
 The flux is that of the whole operator. A factor of one site connecting several charges, as
 `Sx`, is split into parts of definite flux, and the parts of a flux other than the whole must
