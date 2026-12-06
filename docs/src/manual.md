@@ -7,16 +7,16 @@ Depth = 3
 
 ## How to read this manual
 
-This manual presents the objects of TMS one after the other, sites, states, operators, then
-the algorithms and the measurements, with small examples run directly from Julia, and ends
-with the states held without truncation, exact and Gaussian; how to choose and check the
-parameters is the subject of [Choosing and checking the parameters](accuracy.md). The pages
-that follow build on it: [Simulations](@ref simulations-guide) shows how to write a whole simulation as
-a list of phases, which writes its results to files and can be stopped and resumed, the way
-most programs are written; [Quantum trajectories](@ref) draws pure states at random whose
-average is the density matrix; [Conserving a quantity](@ref) tells how the conservation of a
-quantity is declared, what it forbids and what it saves; [Threads and performance](@ref) is for
-when a computation gets large; and [Extending TMS](@ref) is for sites, phases, algorithms and
+This manual presents the objects of TMS one after the other, sites, states, operators, then the
+algorithms and the measurements, with small examples run directly from Julia, and ends with the
+states held without truncation, exact and Gaussian; how to choose and check the parameters is
+the subject of [Choosing and checking the parameters](accuracy.md). The pages that follow build
+on it: [Simulations](@ref simulations-guide) shows how to write a whole simulation as a list of
+phases, which writes its results to files and can be stopped and resumed, the way most programs
+are written; [Quantum trajectories](@ref) draws pure states at random whose average is the
+density matrix; [Conserving a quantity](@ref) tells how the conservation of a quantity is
+declared, what it forbids and what it saves; [Threads and performance](@ref) is for when a
+computation gets large; and [Extending TMS](@ref) is for sites, phases, algorithms and
 representations of one's own. The reference pages give every function in detail.
 
 The examples assume TMS has been imported:
@@ -27,13 +27,15 @@ using TensorMixedStates
 
 ## Sites and Systems
 
-The first step in using TMS is the definition of your quantum system. In TMS, a system is composed of a finite
-number of sites numbered from 1 (1, 2, ..., N). These sites may be all identical or not.
+The first step in using TMS is the definition of your quantum system. In TMS, a system is
+composed of a finite number of sites numbered from 1 (1, 2, ..., N). These sites may be all
+identical or not.
 
-There are eight different predefined types of site: `Qubit`, `Qudit`, `Fermion`, `Boson`, `Spin`, `Electron`, `Tj` and `Qboson`.
+There are eight different predefined types of site: `Qubit`, `Qudit`, `Fermion`, `Boson`,
+`Spin`, `Electron`, `Tj` and `Qboson`.
 
-To use each of these sites and the corresponding predefined operators you need first to import the corresponding module.
-For example to use qubits, you need to write
+To use each of these sites and the corresponding predefined operators you first need to import
+the corresponding module. For example, to use qubits, you need to write
 
 ```@example manual
 using .Qubits
@@ -68,7 +70,8 @@ system1 = System(10, Qubit())
 nothing # hide
 ```
 
-gives you a system with 10 qubits. Systems may have sites of different types, in which case `System` is given an array of sites
+gives you a system with 10 qubits. Systems may have sites of different types, in which case
+`System` is given an array of sites
 
 ```@example manual
 using .Fermions
@@ -97,9 +100,10 @@ state1 = State{Pure}(system1, "Up")
 nothing # hide
 ```
 
-returns a pure up state in a 10 qubit system. Predefined local states are designated by their name. Here `"Up"` is a predefined state of site `Qubit`.
+returns a pure up state in a 10 qubit system. Predefined local states are designated by their
+name. Here `"Up"` is a predefined state of site `Qubit`.
 
-Sites need not be all in the same local state, in which case we give State an array of local states
+Sites need not all be in the same local state, in which case we give State an array of local states
 
 ```@example manual
 state2 = State{Mixed}(system2, ["+", "2", "Occ"])
@@ -108,7 +112,8 @@ nothing # hide
 
 Here we choose a mixed representation.
 
-States may be added or multiplied by a number (they need to be based on the same system). For example
+States may be added or multiplied by a number (they need to be based on the same system). For
+example
 
 ```@example manual
 ghz = (State{Pure}(system1, "Up") + State{Pure}(system1, "Dn")) / sqrt(2)
@@ -126,9 +131,11 @@ nothing # hide
     `mix` squares the bond dimension: a pure state of bond dimension 200 becomes a density
     matrix of 40 000. Truncate it, `mix(ψ; limits = Limits(maxdim = 100))`.
 
-For mixed states there is a local mixed state `"FullyMixed"` which corresponds to a density matrix proportional to the identity matrix (that is the infinite temperature state).
+For mixed states there is a local mixed state `"FullyMixed"` which corresponds to a density
+matrix proportional to the identity matrix (that is the infinite temperature state).
 
-If you need a local state which is not predefined, it is possible to pass its vector (or matrix for mixed states) directly. For example, we could also define `state1` by
+If you need a local state which is not predefined, it is possible to pass its vector (or matrix
+for mixed states) directly. For example, we could also define `state1` by
 
 ```@example manual
 state1 = State{Pure}(system1, [1., 0.])
@@ -150,14 +157,14 @@ mysector = fully_mixed(System(6, Fermion()), N => 3)       # 3 fermions at infin
 measure(mydicke, Z)
 ```
 
-`superposition` superposes product states with the coefficients given, here the two Néel
-states, as `mixture` mixes them with weights in a mixed representation, `w_state` is the Dicke
-state of one site, `dimer_state` puts a singlet on each pair of sites
-given, `aklt_state` is the ground state of the AKLT chain of spins one, and `fully_mixed` the
-fully mixed state of a sector, here of 3 fermions. The Slater determinants and the Fermi seas
-of free fermions are built by `slater_state` and `fermi_sea`, see [Fermions](@ref), and the
-thermal states by `thermalize`, see [Thermal states](@ref manual-thermal-states). Each is a `State`, which
-`CreateState` takes as its `state`, see [Prepared states](@ref) for the details.
+`superposition` superposes product states with the coefficients given, here the two Néel states,
+as `mixture` mixes them with weights in a mixed representation, `w_state` is the Dicke state of
+one site, `dimer_state` puts a singlet on each pair of sites given, `aklt_state` is the ground
+state of the AKLT chain of spins one, and `fully_mixed` the fully mixed state of a sector, here
+of 3 fermions. The Slater determinants and the Fermi seas of free fermions are built by
+`slater_state` and `fermi_sea`, see [Fermions](@ref), and the thermal states by `thermalize`,
+see [Thermal states](@ref manual-thermal-states). Each is a `State`, which `CreateState` takes
+as its `state`, see [Prepared states](@ref) for the details.
 
 ## Conserved quantities
 
@@ -178,8 +185,11 @@ All of this is described in [Conserving a quantity](@ref).
 
 ## Limits
 
-TMS uses Matrix Product States to represent quantum states internally. It is important to control the parameters of this approximation, in particular the maximum bond dimension and the cutoff, the total weight of the singular values a
-truncation of the tensors may drop. To achieve this, many functions accept a `Limits` object as keyword argument containing those parameters. It is built thus
+TMS uses matrix product states to represent quantum states internally. It is important to
+control the parameters of this approximation, in particular the maximum bond dimension and the
+cutoff, the total weight of the singular values a truncation of the tensors may drop. To achieve
+this, many functions accept a `Limits` object as keyword argument containing those parameters.
+It is built thus
 
 ```@example manual
 lim = Limits(cutoff = 1e-10, maxdim = 50)
@@ -190,7 +200,9 @@ default `cutoff`, `1e-26`, only discards what rounding leaves, the singular valu
 `1e-13` of the norm, while `cutoff = 0` discards nothing. The truncation is a choice to be
 checked, see [Checking the accuracy](@ref).
 
-A third parameter, `mindim`, sets the bond dimension the truncation is not allowed to go below, as in `Limits(cutoff = 1e-10, maxdim = 50, mindim = 4)`. `maxdim` takes precedence when the two conflict.
+A third parameter, `mindim`, sets the bond dimension the truncation is not allowed to go below,
+as in `Limits(cutoff = 1e-10, maxdim = 50, mindim = 4)`. `maxdim` takes precedence when the two
+conflict.
 
 To apply the constraints on a state, one uses
 
@@ -221,15 +233,18 @@ In TMS, there are two kinds of operators: generic operators and indexed operator
 X
 ```
 
-represents the ``\sigma_x`` Pauli operator for qubits. This is a *generic operator*, it is not applied to a specific site.
+represents the ``\sigma_x`` Pauli operator for qubits. This is a *generic operator*; it is not
+applied to a specific site.
 
 ```@example manual
 X(3)
 ```
 
-represents the ``\sigma_x`` Pauli operator applied to the system site number 3. This is an *indexed operator*.
+represents the ``\sigma_x`` Pauli operator applied to the system site number 3. This is an
+*indexed operator*.
  
-Note that all predefined operator names start with a capital letter, so it is better to keep your own identifiers lowercase to prevent name collisions with them.
+Note that all predefined operator names start with a capital letter, so it is better to keep
+your own identifiers lowercase to prevent name collisions with them.
 
 Lowercase is not a safe harbour by itself, though. `using TensorMixedStates` also brings in
 more than eighty lowercase names, among them `output`, `measure`, `trace`, `dim`, `matrix`,
@@ -258,10 +273,17 @@ h = sum(X(i)X(i+1) for i in 1:n-1)
 Many operations are defined on generic operators:
 
 - addition, multiplication and power by a number
-- tensor product: `X⊗X` is a two site operator (`⊗` is usually obtained by typing \otimes in your editor, just in case, one can also write `tensor(X, X)`). Placed, it is the product of its factors placed, `(X⊗X)(2, 5) == X(2) * X(5)`, and a sum or a product of generic operators is placed term by term or factor by factor likewise
-- `dag` represents the adjoint operator, for example `C` is the `c` operator for fermions and `dag(C)` is ``c^\dagger``; `C'` is the same, and both take placed operators too, `h + h'`.
-- `Dissipator` represents a Lindblad dissipator, for example `Dissipator(Sp)` is the dissipator whose jump operator, `Sp`, the ``S^+`` operator, flips a qubit toward up
-- `Gate` represents an operator to be applied as a gate on a mixed state. It is useful to define noisy gate operators, for example `0.9Gate(Id) + 0.1Gate(X)` is a noisy gate operator that will apply a ``\sigma_x`` gate 10 percent of the time.
+- tensor product: `X⊗X` is a two site operator (`⊗` is usually obtained by typing \otimes in
+  your editor; one can also write `tensor(X, X)`). Placed, it is the product of its factors
+  placed, `(X⊗X)(2, 5) == X(2) * X(5)`, and a sum or a product of generic operators is placed
+  term by term or factor by factor likewise
+- `dag` represents the adjoint operator, for example `C` is the `c` operator for fermions and
+  `dag(C)` is ``c^\dagger``; `C'` is the same, and both take placed operators too, `h + h'`.
+- `Dissipator` represents a Lindblad dissipator, for example `Dissipator(Sp)` is the dissipator
+  whose jump operator, `Sp`, the ``S^+`` operator, flips a qubit toward up
+- `Gate` represents an operator to be applied as a gate on a mixed state. It is useful for
+  defining noisy gate operators, for example `0.9Gate(Id) + 0.1Gate(X)` is a noisy gate operator
+  that will apply a ``\sigma_x`` gate 10 percent of the time.
 - `Proj` represents an operator that projects on the given state, for example `Proj("Up")`
   projects qubits on the up state, or on an eigenspace, `Proj(Sz => 0)` projecting a spin 1 on
   the state of zero ``S_z``.
@@ -283,7 +305,7 @@ For example one can define the Rxy 2-site operator by
 Rxy(t) = exp(-im * t * (X⊗X + Y⊗Y) / 4)
 ```
 
-If this is not enough to define your favorite operator you can create new ones with `named`,
+If this is not enough to define your favorite operator, you can create new ones with `named`,
 from an expression, a matrix or a function of the sites, see
 [Operators and measurements of one's own](@ref):
 
@@ -291,7 +313,8 @@ from an expression, a matrix or a function of the sites, see
 myop = named([1 1 ; 1 -1] / √2, "MyOp")
 ```
 
-Finally from generic operators, we define indexed operators by simply applying them to the corresponding sites
+Finally, from generic operators we define indexed operators simply by applying them to the
+corresponding sites
 
 ```@example manual
 Rxy(0.2)(2, 5)
@@ -325,7 +348,7 @@ term, `exp(-0.1im * (dag(C) ⊗ C + dag(dag(C) ⊗ C)))(2, 5)`, is applied as a 
 strings, on sites in any order and apart. A function of an odd operator, as `exp(C)`, mixes
 the two parities: it is split into its even part and its odd part, which takes the strings.
 
-The ground state of free fermions, the Fermi sea of a quadratic hamiltonian, is built at once
+The ground state of free fermions, the Fermi sea of a quadratic Hamiltonian, is built at once
 by `fermi_sea`, here with three fermions, and any Slater determinant by `slater_state`, see
 [Prepared states](@ref):
 
@@ -363,7 +386,7 @@ keyword argument `limits` constrains the truncations made along the way.
 
 ### Ground states
 
-The ground state of a hamiltonian is computed by `ground_state`, from a starting state, here
+The ground state of a Hamiltonian is computed by `ground_state`, from a starting state, here
 a random state of bond dimension 8, by the method `algo`, `Dmrg`. It returns the energy and the
 ground state, which can then be measured. For the Ising chain in a transverse field
 
@@ -379,7 +402,7 @@ energy
 measure(ground, X)
 ```
 
-`nsweeps` is the number of sweeps, passes of dmrg along the chain and back, `Dmrg(tol = …)`
+`nsweeps` is the number of sweeps, passes of DMRG along the chain and back, `Dmrg(tol = …)`
 stops the search earlier once the energy changes less than `tol` between two sweeps, and
 `limits` may give one value per sweep, as in `Limits(maxdim = [10, 20, 50])`.
 
@@ -393,7 +416,7 @@ energy1, excited = ground_state(hamiltonian, random_state(Pure, mysystem, 8);
 energy1 - energy
 ```
 
-A penalty, `weight` times the projectors on the states given, is added to the hamiltonian for
+A penalty, `weight` times the projectors on the states given, is added to the Hamiltonian for
 that. It must exceed the gap between the state searched and each of them, and its default, 1.1
 times a bound of the width of the spectrum, always does but slows the convergence, which a
 weight just above the gap speeds up, see `ground_state`.
@@ -429,7 +452,7 @@ measure(myevolved, X)
 ```
 
 `nsteps` is the number of steps, each of length `t / nsteps`, and `limits` constrains the
-state as before. With no hamiltonian and `Dissipator(Sm)` on each site, the qubits of a mixed
+state as before. With no Hamiltonian and `Dissipator(Sm)` on each site, the qubits of a mixed
 state go from up to down, with ``\langle \sigma_z \rangle = 2e^{-t} - 1``, which is
 ``-0.2642`` at ``t = 1``:
 
@@ -503,7 +526,7 @@ excitations an operator destroys, `Sp` by default, and the relaxation of times `
 ### Steady states
 
 `steady_state` looks for the state ``\rho`` with ``L\rho = 0``, ``L`` being the evolver,
-starting from a mixed state, by running dmrg on ``L^\dagger L``. It returns two things: the
+starting from a mixed state, by running DMRG on ``L^\dagger L``. It returns two things: the
 residual ``\|L\rho\|^2``, for ``\rho`` of unit Hilbert-Schmidt norm, which is zero at a true
 steady state and tells how well the search converged, and the steady state itself, normalized
 to trace one. A Lindbladian may have several steady states, see
@@ -519,11 +542,12 @@ measure(mysteady, Z)
 ### [Thermal states](@id manual-thermal-states)
 
 `thermalize` takes a mixed state ``\rho`` to ``e^{-\beta H/2} \rho \, e^{-\beta H/2}``,
-normalized, by an evolution in imaginary time, by `Tdvp` unless its `algo` says otherwise. From `"FullyMixed"`, the state at infinite temperature,
-it gives the thermal state ``e^{-\beta H}/Z``. It returns the logarithm of the trace the state
-would have without being normalized, here ``\log Z - 4 \log 2``, and the state. Qubits in the
-field ``H = -\sum_i \sigma_z^i`` have ``\langle \sigma_z \rangle = \tanh \beta``, which is
-``0.4621`` at ``\beta = 0.5``, and ``\log Z - 4 \log 2 = 4 \log \cosh \beta \approx 0.4805``:
+normalized, by an evolution in imaginary time, by `Tdvp` unless its `algo` says otherwise. From
+`"FullyMixed"`, the state at infinite temperature, it gives the thermal state
+``e^{-\beta H}/Z``. It returns the logarithm of the trace the state would have without being
+normalized, here ``\log Z - 4 \log 2``, and the state. Qubits in the field
+``H = -\sum_i \sigma_z^i`` have ``\langle \sigma_z \rangle = \tanh \beta``, which is ``0.4621``
+at ``\beta = 0.5``, and ``\log Z - 4 \log 2 = 4 \log \cosh \beta \approx 0.4805``:
 
 ```@example manual
 mylog, mythermal = thermalize(-sum(Z(i) for i in 1:4), 0.5,
@@ -566,7 +590,7 @@ result = measure(mystate, (X, Y))
 will give the matrix of the ``\langle \psi | \sigma_x^i \sigma_y^j | \psi \rangle``, complex
 since its diagonal is ``\langle \sigma_x \sigma_y \rangle = i \langle \sigma_z \rangle``
 
-A fermionic operator is measured as any other, its Jordan-Wigner strings laid for it, in a
+A fermionic operator is measured as any other, with its Jordan-Wigner strings laid for it, in a
 correlation as `(dag(C), C)` too. A single one, as `C(3)`, has a value only on a state that
 superposes parities, and vanishes on any other.
 
@@ -651,7 +675,7 @@ The functions of a `State` take it, with these differences:
 - `limits`, `mpo_limits` and `algo`, which control the approximations of an MPS, are accepted
   and have no use; an evolution or a thermalization is exact up to `1e-10` over its whole
   duration, the jumps of a trajectory drawn as on a `State` but weighed by its exact norm,
-  which corrects the rate taken linear over a step where it is not zero, see
+  which corrects the rate taken as linear over a step where it is not zero, see
   [Quantum trajectories](trajectories.md), and a search converges to a residual of `1e-13`;
 - a search stays in the sector of the charges the system declares, the other symmetries of the
   Hamiltonian being broken, as DMRG breaks them;
@@ -696,7 +720,7 @@ It starts from a product state: `GaussianState{R}(system, states)` takes the des
 `State{R}`, `GaussianState(ψ)` converts a product `State`, and `SimData(backend = GaussianState)`
 runs a whole program on it, as for an `ExactState`. A mixed state starts on each site from a
 Gaussian state of its modes commuting with their parity: `"FullyMixed"`, mixtures of occupations,
-or on a site of one mode any state commuting with its parity. It does exactly:
+or on a site of one mode any state commuting with its parity. It computes exactly:
 
 - for a pure state or a trajectory, the evolution under ``-iH`` or ``-iH(t)`` with ``H`` quadratic,
   the gates ``e^A`` with ``A`` quadratic, `ground_state` and `thermalize` of a quadratic ``H``;
@@ -705,7 +729,7 @@ or on a site of one mode any state commuting with its parity. It does exactly:
 - the measurements of any operator, the entropies, `sample` and the projections;
 - for a trajectory, the dissipators whose effective operator ``-iH - \frac{1}{2}\sum L^\dagger L``
   is quadratic, with jumps that keep it Gaussian: gates, projectors on occupations and linear
-  operators, the trajectory being of one component when that operator is not unitary;
+  operators, with a trajectory of one component when that operator is not unitary;
 - for a mixed state, of one component, the evolution under a Lindbladian of quadratic ``H``
   and linear jumps (`C` and `dag(C)` of fermions placed before any qubit, `Sm` and `Sp` of the
   first or the last qubit of a system of qubits along `:Z`), its `steady_state`, the evolution
@@ -727,13 +751,14 @@ mysteady = steady_state(-im * myhop + mybaths, GaussianState{Mixed}(mychain, "Fu
 Inside the chain the density is flat, at the average 0.4 of the fillings the two baths impose, as
 in the exact solution of this chain (Karevski and Platini, see the [Bibliography](bibliography.md)).
 
-The qubits are numbered for Jordan-Wigner in the order of the sites, the fermions of a system first:
-a term of qubits is accepted when it is quadratic in their Majoranas, along the axis `:Z` by default
-``Z_j`` and ``X_jX_{j+1} + Y_jY_{j+1}``. `axes = :X`, or a vector of one Pauli per site, chooses the
-axis along which a qubit is occupied, which makes ``X_j`` and ``Z_jZ_{j+1}`` quadratic. What is not
-Gaussian is refused with a message saying what to write instead, and the axes to give when other ones
-would make it quadratic; in a simulation, at the start of the phase, before its first step. The
-options go to the backend with `Backend(GaussianState; axes = :X, max_terms = 128)`.
+The qubits are numbered for Jordan-Wigner in the order of the sites, the fermions of a system
+first: a term of qubits is accepted when it is quadratic in their Majoranas, along the axis `:Z`
+by default ``Z_j`` and ``X_jX_{j+1} + Y_jY_{j+1}``. `axes = :X`, or a vector of one Pauli per
+site, chooses the axis along which a qubit is occupied, which makes ``X_j`` and ``Z_jZ_{j+1}``
+quadratic. What is not Gaussian is refused with a message saying what to write instead, and the
+axes to give when other ones would make it quadratic; in a simulation, the refusal comes at the
+start of the phase, before its first step. The options go to the backend with
+`Backend(GaussianState; axes = :X, max_terms = 128)`.
 
 The functions of a `State` take it, with these differences:
 
