@@ -1,14 +1,14 @@
 # Quantum trajectories
 
-A density matrix is an MPS of the squares of the site dimensions, and its bond dimension grows
-with the entanglement of the mixed state, which may be far larger than that of the pure states
-it is made of. A quantum trajectory holds one of these pure states, a wave function drawn at
-random: the average of ``|\psi\rangle\langle\psi|`` over the trajectories is the density matrix
-that `State{Mixed}` would hold, the dissipators and the channels drawing jumps or Kraus
-operators where the density matrix takes their sum. The representation is `Trajectory`, as in
-`State{Trajectory}`: a trajectory is a ket, and what holds for a pure state holds for it, but
-for the draws and the weights, and the measurements that are not linear in the density matrix
-are those of each pure state, see [What a trajectory measures](@ref).
+A density matrix is an MPS whose site dimensions are the squares of those of the sites, and its
+bond dimension grows with the entanglement of the mixed state, which may be far larger than that
+of the pure states it is made of. A quantum trajectory holds one of these pure states, a wave
+function drawn at random: the average of ``|\psi\rangle\langle\psi|`` over the trajectories is
+the density matrix that `State{Mixed}` would hold, the dissipators and the channels drawing
+jumps or Kraus operators where the density matrix takes their sum. The representation is
+`Trajectory`, as in `State{Trajectory}`: a trajectory is a ket, and what holds for a pure state
+holds for it, but for the draws and the weights, and the measurements that are not linear in the
+density matrix are those of each pure state, see [What a trajectory measures](@ref).
 
 ## Making a trajectory
 
@@ -36,31 +36,31 @@ t = State{Trajectory}(ψ)            # the pure state ψ, a ground state for ins
   state drawn from that purification.
 
 On a system conserving a quantity, a trajectory has a definite charge of it, like a pure state:
-a local density matrix with coherences between its charges is refused, and so is, when it is
-conserved strongly, a description spreading over several of its values. A system conserving
-nothing imposes nothing, not even the parity of fermions: to keep real fermions to states of
-definite parity, declare it, `Fermion(conserve = parity(N))`, see
-[Conserving a quantity](@ref).
+a local density matrix with coherences between its charges is refused, and so is a description
+spreading over several of its values when the quantity is conserved strongly. A system
+conserving nothing imposes nothing, not even the parity of fermions: to restrict real fermions
+to states of definite parity, declare it, `Fermion(conserve = parity(N))`, see [Conserving a
+quantity](@ref).
 
 ## Evolving and applying
 
 `evolve` takes the evolver of a mixed state, `-im * H` plus dissipators. Between jumps, the
-trajectory evolves under the effective operator ``-iH - \frac12 \sum_L L^\dagger L``, and a jump
+trajectory evolves under the effective operator ``-iH - \frac12 \sum_L L^\dagger L``. A jump
 happens at the time ``s`` where the probability of none, ``\exp(-\int_0^s r)``, reaches a number
-drawn at random, ``r = \sum_L \langle L^\dagger L\rangle`` being the rate of the jumps, taken
-linear over each step between its values at both ends; the operator ``L`` is drawn among those
-of the dissipators with its rate ``\langle L^\dagger L\rangle`` at that time, and the rest of the
-step drawn again, so that a step may hold several jumps. The trajectory is then brought back to
-its trace or, when the operators do not keep it, weighed by what they keep.
-Besides the error of the method of the steps, the average of the trajectories has one from the
-rate taken linear, which halving the step shows: a rate that rises and falls back within a
-step, nearly zero at both ends, draws no jump in it. An `ExactState{Trajectory}`, whose norm no
-truncation lowers, weighs its trajectory `:state` by the norm the evolution leaves over the
-probability drawn with, which corrects the rate taken linear where it is not zero, at the cost
-of weights different from one. A rate zero at both ends of a step but not within it still
-draws no jump there, and one nearly zero at both ends gives a few jumps of very large weights:
-take steps short enough for the rate. Its other trajectories carry no weight and are brought
-back to their trace, as on a `State`.
+drawn at random, ``r = \sum_L \langle L^\dagger L\rangle`` being the rate of the jumps, taken as
+linear over each step between its values at both ends. The operator ``L`` is drawn among those
+of the dissipators with its rate ``\langle L^\dagger L\rangle`` at that time, and the rest of
+the step is drawn again, so that a step may hold several jumps. The trajectory is then brought
+back to its trace or, when the operators do not keep it, weighed by what they keep. Besides the
+error of the method of the steps, the average of the trajectories has one from the rate taken as
+linear, which halving the step shows: a rate that rises and falls back within a step, nearly
+zero at both ends, draws no jump in it. An `ExactState{Trajectory}`, whose norm no truncation
+lowers, weighs its trajectory `:state` by the norm the evolution leaves divided by the
+probability used for the draw, which corrects the rate taken as linear where it is not zero, at
+the cost of weights different from one. A rate zero at both ends of a step but not within it
+still draws no jump there, and one nearly zero at both ends gives a few jumps of very large
+weights: take steps short enough for the rate. Its other trajectories carry no weight and are
+brought back to their trace, as on a `State`.
 
 ```julia
 L = -im * sum(X(i) for i in 1:4) + sum(Dissipator(sqrt(0.2) * Sp)(i) for i in 1:4)
@@ -79,7 +79,7 @@ qubits; `dephasing_dissipator(γ)` jumps to the eigenstates of the basis at the 
 `dephasing_dissipator(γ; jumps = :phases)` applies `Z` at the rate `γ / 2` on a qubit, which
 leaves the populations as they are. On an Ising ring of 8 qubits with disordered couplings in a
 transverse field, with ``\gamma = 0.1``, the second gave ``\langle Z_1 Z_5\rangle`` at
-``t = 3.2`` a spread 4 times smaller from one trajectory to another.
+``t = 3.2`` a spread from one trajectory to another 4 times smaller.
 
 The algebra of states acts on the kets, as for pure states: `t1 + t2` is a superposition, not a
 mixture, which prepares a state before any draw.
@@ -138,35 +138,36 @@ them.
 
 An operator that does not keep the trace, a `Gate(K)` of a `K` that is not unitary or a
 projection, a channel or an evolver that loses trace, changes the trace of the trajectory, which
-is its weight. The averages weigh each trajectory by it, their errors being those of a ratio of
-weighted means, `N_eff` saying how many trajectories count, and the column `log_weight` gives the
-logarithm of the mean weight, an estimate of the logarithm of the trace of the mixed state, with
-its error. Every row of a simulation of trajectories has that column, 0 before the trajectory,
-`EachSample` giving the weight of each, and the measurements may read it as the value
-`:log_weight`. The run carries the trace into that value at each step where it is far from one,
-so that it neither underflows nor overflows. Only the trajectory `:state` carries the weight: a
-phase changing the trace of another one is refused. `SaveState` saves the trajectory `:state`
-with its weight, which `LoadState` gives back to a trajectory loaded into `:state`. A local
-density matrix weighs the trajectory
-drawn from it by its trace, as the norm of a vector does.
+is its weight. The averages weigh each trajectory by it, and their errors are those of a ratio
+of weighted means; `N_eff` says how many trajectories count, and the column `log_weight` gives
+the logarithm of the mean weight, an estimate of the logarithm of the trace of the mixed state,
+with its error. Every row of a simulation of trajectories has that column, 0 before the
+trajectory, `EachSample` giving the weight of each, and the measurements may read it as the
+value `:log_weight`. The run carries the trace into that value at each step where it is far from
+one, so that it neither underflows nor overflows. Only the trajectory `:state` carries the
+weight: a phase changing the trace of another one is refused. `SaveState` saves the trajectory
+`:state` with its weight, which `LoadState` gives back to a trajectory loaded into `:state`. A
+local density matrix weighs the trajectory drawn from it by its trace, as the norm of a vector
+does.
 
 Every operation multiplies the trace of a trajectory by what it keeps of the trace of the mixed
 state, computed before it and not read on the ket it leaves: one for what keeps the trace, the
 sum of ``\langle K^\dagger K\rangle`` for a channel, ``\langle A^\dagger A\rangle`` for an
 operator ``A``, the probability of a result imposed, so that truncation and rounding are never a
-weight; a truncation keeps the trace. One exception, an evolution whose operators lose trace,
-whose weight has no closed form, takes the norm its steps leave, truncation included, as does a
-`PreMPO` given to `evolve` or `Evolve`, which is taken as it is: give the evolver itself.
+weight; a truncation keeps the trace. There is one exception: an evolution whose operators lose
+trace has no closed form for its weight, and takes the norm its steps leave, truncation
+included; so does a `PreMPO` given to `evolve` or `Evolve`, which is taken as it is: give the
+evolver itself.
 
 ### Thermal states and postselection
 
 `thermalize` and `Thermalize` take a trajectory drawn from a mixed state, as
-`CreateState{Trajectory}(system, "FullyMixed")`, to ``e^{-\beta H/2} \psi`` normalized, its
-weight multiplied by the squared norm: the averages are those of the thermal state, and the mean
-weight is ``Z / \prod_i d_i``. The weights spread as ``\beta`` grows, which `N_eff` shows: at low
-temperature, few trajectories count. The value `:log_trace`, the logarithm of the weight of one
-trajectory, is refused in a measurement, its average not being that of the thermal state: the
-column `log_weight` gives it.
+`CreateState{Trajectory}(system, "FullyMixed")`, to ``e^{-\beta H/2} \psi`` normalized, and
+multiply its weight by the squared norm: the averages are those of the thermal state, and the
+mean weight is ``Z / \prod_i d_i``. The weights spread as ``\beta`` grows, which `N_eff` shows:
+at low temperature, few trajectories count. The value `:log_trace`, the logarithm of the weight
+of one trajectory, is refused in a measurement, since its average is not that of the thermal
+state: the column `log_weight` gives it.
 
 A result imposed by `collapse`, as `collapse(t, Z(1) => 1)` in an `Update`, multiplies the
 weight by its probability, a postselection whose probability `log_weight` then estimates. A
