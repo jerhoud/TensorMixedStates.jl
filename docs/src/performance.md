@@ -10,11 +10,11 @@ julia --threads=auto my_script.jl
 ```
 
 or `julia -t auto my_script.jl` for short; `--threads=4`, or `-t 4`, gives exactly four. The
-garbage collector then runs on as many threads from Julia 1.12 on, and on half as many
-before, which speeds up the runs, and they are what the `:blocks` mode below runs on. Started
-without them, Julia still runs the products of dense matrices on several cores, BLAS having
-threads of its own, but everything else on a single one. The threads of Julia are fixed when
-it starts: they cannot be added from within a program.
+garbage collector then runs on as many threads from Julia 1.12 on, and on half as many before,
+which speeds up the runs; these threads are also what the `:blocks` mode below runs on. Started
+without them, Julia still runs the products of dense matrices on several cores, since BLAS has
+threads of its own, but everything else on a single one. The threads of Julia are fixed when it
+starts: they cannot be added from within a program.
 
 **The BLAS library.** On `x86_64` machines running Linux or Windows, MKL, which replaces
 OpenBLAS for the products of dense matrices, is often faster, see [BLAS backend](@ref). This
@@ -68,11 +68,11 @@ changed as follows, each setting run once, two runs of the same setting differin
 | `:blocks` rather than `:dense`, with OpenBLAS | −7 to +60 % | −9 to +47 % |
 | `:blocks` rather than `:dense`, with MKL | +43 to +71 % | +19 to +48 % |
 
-The threads of Julia gain from the bond dimension 256 on, MKL most at the smallest, 64, and
+The threads of Julia bring a gain from bond dimension 256 on, MKL most at the smallest, 64, and
 `:blocks` costs most on dense tensors; leaving Strided on the threads of Julia changes nothing
 beyond the scatter of the runs.
 
-The documentations of Julia and of ITensors agree that the way to find the best settings is to
+The documentation of Julia and that of ITensors agree that the way to find the best settings is to
 try them on a few sweeps of your own calculation.
 
 ## BLAS backend
@@ -90,7 +90,7 @@ using MKL
 using TensorMixedStates
 ```
 
-MKL is not distributed for macOS nor for ARM machines, where OpenBLAS is the only option.
+MKL is not distributed for macOS or for ARM machines, where OpenBLAS is the only option.
 
 ## Long sums
 
