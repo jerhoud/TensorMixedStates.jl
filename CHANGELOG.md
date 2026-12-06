@@ -13,6 +13,7 @@ the reference article.
 ### Fixed
 
 - `ground_state` and the phase `GroundState` refuse a Hamiltonian that is not Hermitian, as `-im * h`, whose search gave a wrong energy, different on a `State` and on an `ExactState`.
+- Trajectories draw channels of gates on many sites, as a gate on all the sites, without forming their dense matrix, whose size grew as 4ⁿ: 555 MiB on 12 qubits.
 
 ## [2.4.0] - 2026-12-04
 

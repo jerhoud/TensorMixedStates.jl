@@ -80,13 +80,17 @@ function site_kraus(system::System, a::AtIndex{IsChannel})
     end
     sites = [ system[i] for i in a.index ]
     ks = generic_kraus(a.op, sites)
-    if !all(k -> definite_charge(k, sites), ks)
-        error("the Kraus operators of $(obs_name(a.op)) as written have no definite charge on " *
-              "$(join(sites, " ⊗ ")): write the channel as a sum of gates of definite charge, " *
-              "among which its trajectories are drawn")
+    if !all(k -> definite_charge(system, k, a.index), ks)
+        indefinite_kraus(a.op, sites)
     end
     return [ k(a.index...) for k in ks ]
 end
+
+# refuse the channel `a` of `sites`, whose Kraus operators as written have no definite charge
+indefinite_kraus(a, sites) =
+    error("the Kraus operators of $(obs_name(a)) as written have no definite charge on " *
+          "$(join(sites, " ⊗ ")): write the channel as a sum of gates of definite charge, " *
+          "among which its trajectories are drawn")
 
 """
 the products, by `combine` from the left, of one element of each of the `parts`, the first varying the
@@ -163,19 +167,7 @@ function reset_kraus(a::Reset, site::AbstractSite)
                  for (k, ((λ, s), n)) in enumerate(Iterators.product(pairs, 1:d)) ])
 end
 
-# the flux, in the strongly conserved quantities `names`, of the operator `k` of definite charge on
-# `sites`: its nonzero components
-function strong_flux(k::GenericOp{IsOperator}, sites, names)
-    m = matrix(k, sites...)
-    g = basis_grades(sites)
-    i = findfirst(x -> abs(x) > rounding_tol * norm(m), m)
-    if isnothing(i)
-        return Pair{String, Int}[]
-    end
-    return strong_part((g[i[1]] - g[i[2]]).q, names)
-end
-
-# the sum of the fluxes `fs`, as `strong_flux` gives them
+# the sum of the fluxes `fs`, as `strong_part` gives them
 function added_fluxes(fs)
     total = Dict{String, Int}()
     for f in fs, (nm, v) in f
@@ -196,17 +188,37 @@ basis_grades(sites) =
             for s in sites ])
 
 """
-    definite_charge(k, sites)
-
-whether the operator `k` of `sites` has a definite charge, in the quantities they conserve
+the flux of the operator `k` placed on the sites `index` of the charged `system`, `nothing` when
+it has none: read from its terms, see `check_flux`, or from its dense matrix when it does not develop
 """
-function definite_charge(k::GenericOp{IsOperator}, sites)
-    m = matrix(k, sites...)
-    g = [ x.q for x in basis_grades(sites) ]
-    small = rounding_tol * norm(m)
-    return length(unique(g[a] - g[b] for a in axes(m, 1), b in axes(m, 2)
-                         if abs(m[a, b]) > small)) ≤ 1
+function kraus_flux(system::System, k::GenericOp{IsOperator}, index)
+    placed = k(index...)
+    ts = developed(system, gathered(system, placed))
+    if isnothing(ts)
+        sites = [ system[i] for i in index ]
+        check_dense(k, sites; hint = "write the channel with operators of fewer sites")
+        m = matrix(k, sites...)
+        g = [ x.q for x in basis_grades(sites) ]
+        small = rounding_tol * norm(m)
+        qs = unique(g[a] - g[b] for a in axes(m, 1), b in axes(m, 2) if abs(m[a, b]) > small)
+        return isempty(qs) ? QN() : length(qs) == 1 ? only(qs) : nothing
+    end
+    kept = try
+        check_flux(Pure, system, placed, ts)
+    catch e
+        if e isa FluxError
+            return nothing
+        end
+        rethrow()
+    end
+    return isempty(kept) ? QN() : term_flux(Pure, system, placed, argmax(normalized_size, kept))
 end
+
+"""
+whether the operator `k` placed on the sites `index` of `system` has a definite charge, see `kraus_flux`
+"""
+definite_charge(system::System, k::GenericOp{IsOperator}, index) =
+    !is_charged(system) || !isnothing(kraus_flux(system, k, index))
 
 """
     choi_kraus(a, sites)

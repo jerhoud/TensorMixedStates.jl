@@ -811,6 +811,53 @@ end
                   n = 300)
 end
 
+@testset "Trajectory draws among gates of many sites without forming their dense matrix" begin
+    rng = Xoshiro(22)
+    # a gate on all the sites, unitary and of definite charge by its structure, whose dense matrix
+    # would hold 4^16 elements on 16 qubits, 4^14 on 14
+    n = 16
+    flip = (0.5 * Gate(reduce(⊗, fill(Id, n))) + 0.5 * Gate(reduce(⊗, fill(X, n))))(1:n...)
+    t = State{Trajectory}(System(n, Qubit()), "Up")
+    zs = [ real(expect(apply(flip, t; rng), Z(1))) for _ in 1:20 ]
+    @test all(z -> abs(z) ≈ 1, zs)
+    @test any(>(0), zs) && any(<(0), zs)
+    m = 14
+    charged = State{Trajectory}(System(m, Qubit(conserve = N)), [ isodd(i) ? "Up" : "Dn" for i in 1:m ])
+    parity = (0.5 * Gate(reduce(⊗, fill(Id, m))) + 0.5 * Gate(reduce(⊗, fill(Z, m))))(1:m...)
+    @test real(trace(apply(parity, charged; rng))) ≈ 1
+    # unitary as a whole though its factors are not each, and not unitary, beyond the dense
+    # matrices of a few sites
+    s8 = System(8, Qubit())
+    @test TMS.keeps_trace(s8, Gate((0.5 * X) ⊗ (2 * X) ⊗ reduce(⊗, fill(X, 5)))(1:7...))
+    @test !TMS.keeps_trace(s8, Gate(2 * reduce(⊗, fill(X, 7)))(1:7...))
+    @test TMS.weight(Gate(2 * reduce(⊗, fill(X, 7)))(1:7...), State{Trajectory}(s8, "Up")) ≈ 4
+    # fermions: a product of Majorana operators on sites apart is unitary, an annihilator is not
+    γ = C + dag(C)
+    @test TMS.is_unitary(System(4, Fermion()), γ(1) * γ(3))
+    @test !TMS.is_unitary(System(4, Fermion()), C(1))
+    # the compacted test agrees with the dense one on operators of several terms, whose
+    # compaction leaves parts of the identity on several sites: a dense unitary matrix, a
+    # fermionic exchange, a product of gates, and a matrix that is not unitary
+    U = Matrix(LA.qr(randn(rng, ComplexF64, 4, 4)).Q)
+    exchange = Id ⊗ Id - (dag(C) ⊗ C + dag(dag(C) ⊗ C)) - (dag(C) * C) ⊗ Id -
+               Id ⊗ (dag(C) * C) + 2 * (dag(C) * C) ⊗ (dag(C) * C)
+    for (sys, u, unitary) in ((System(4, Qubit()), Operator{2}("U", U)(1, 3), true),
+                              (System(4, Fermion()), exchange(1, 3), true),
+                              (System(8, Qubit()), prod(CZ(i, i + 1) for i in 1:6), true),
+                              (System(4, Qubit()), Operator{2}("A", randn(rng, ComplexF64, 4, 4))(1, 3), false))
+        @test TMS.is_unitary(sys, u) == unitary
+    end
+    # charges read from the terms; a Kraus operator of no definite charge refused also where a
+    # charge is conserved strongly
+    f = System(3, Fermion(conserve = N))
+    @test TMS.definite_charge(f, C ⊗ dag(C), (1, 3))
+    @test !TMS.definite_charge(f, C ⊗ dag(C) + C ⊗ C, (1, 3))
+    strong_sys = System(3, Fermion(conserve = strong(N)))
+    ps = State{Trajectory}(random_state(Pure, strong_sys, ["Occ", "Emp", "Occ"], 4; rng))
+    @test_throws "as written have no definite charge" apply(
+        0.5 * (Gate(C + dag(C))(2) + Gate(Id)(2)), ps; rng)
+end
+
 @testset "Weights stay right at zero, under rounding, across rows and for one carrier" begin
     rng = Xoshiro(31)
     q = System(1, Qubit())

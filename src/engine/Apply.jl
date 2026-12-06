@@ -843,10 +843,36 @@ function keeps_trace(system::System, a::IndexedOp{IsChannel})
     elseif g isa Union{ProdOp, IntPowOp, TensorOp}
         return keeps_trace(system, placed_structure(a))
     elseif g isa Gate
-        m = matrix(g.arg, [ system[i] for i in a.index ]...)
-        return nearly(m' * m, one(m))
+        sites = [ system[i] for i in a.index ]
+        # dense up to 64 × 64, as on a few qubits, 15 times faster there than compacting (measured
+        # on CZ), compacted beyond, where the dense matrix grows as 4ⁿ
+        if prod(float ∘ dim, sites)^2 ≤ 4096
+            m = matrix(g.arg, sites...)
+            return nearly(m' * m, one(m))
+        end
+        return is_unitary(system, g.arg(a.index...))
     end
     return false
+end
+
+# whether the operator `u` placed on sites is unitary: u†u compacts, on the sites conserving
+# nothing, to the identity, at a cost linear in their number; the compaction leaves parts of the
+# identity in the terms of one site, which add up with the constant
+function is_unitary(system::System, u::IndexedOp{IsOperator})
+    c = compacted_op(conserving_nothing(system), dag(u) * u)
+    if !(isnothing(c.block) || all(iszero, c.block.dims))
+        return false
+    end
+    small = rounding_tol * c.norm
+    total = c.constant
+    for m in values(c.singles)
+        t = tr(m) / size(m, 1)
+        if normalized_norm(m - t * I) > small
+            return false
+        end
+        total += t
+    end
+    return abs(total - 1) ≤ small
 end
 
 # the different fluxes, in the strongly conserved quantities `names`, of the Kraus operators of the
@@ -873,7 +899,11 @@ function strong_fluxes(system::System, a::IndexedOp{IsChannel}, names)
     end
     sites = [ system[i] for i in a.index ]
     ks = is_pure(a) ? [kraus(a.op)] : generic_kraus(a.op, sites)
-    return unique([ strong_flux(k, sites, names) for k in ks ])
+    fluxes = [ kraus_flux(system, k, a.index) for k in ks ]
+    if any(isnothing, fluxes)
+        indefinite_kraus(a.op, sites)
+    end
+    return unique([ strong_part(q, names) for q in fluxes ])
 end
 
 """
