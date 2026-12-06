@@ -100,11 +100,11 @@ mixed state is refused by `ground_state`: search the pure state and mix it. `gro
 | `partial_trace(state, positions; keepers = true)` | `partial_trace(state; keep = positions)` |
 | `:sweep` in a list of measurements | `:step` |
 
-The value of a Hermitian operator is real, its imaginary part dropped with a warning when it is
-more than rounding, and that of an operator that is not Hermitian is complex, whatever the state:
-the columns of a file do not depend on it. For the same reason, `Trace` is complex. `expect`,
-`expect1` and `expect2` follow that rule, where 1.x gave the complex numbers computed, which
-`complex = true` gives.
+The value of a Hermitian operator is real: its imaginary part is dropped, with a warning when it
+is more than rounding, and that of an operator that is not Hermitian is complex, whatever the
+state: the columns of a file do not depend on it. For the same reason, `Trace` is complex.
+`expect`, `expect1` and `expect2` follow that rule, where 1.x gave the complex numbers computed,
+which `complex = true` gives.
 
 A list of measurements given to `measure` is one list: `measure(state, [Measure(…),
 Measure(…)])` measures the two as one, where 1.x returned a group for each. A measurement
@@ -136,17 +136,17 @@ is now `measure(state, m)`, and `measure(state, [m])` gives the pair.
 | `graph_state(graph)` | `graph_state(system, graph)`, the system first as for the other prepared states, `others` for its sites in no edge |
 | `CreateState(type = Pure(), …)` | `CreateState(type = Pure, …)`, the type as in `State{Pure}`, by default that of a `State` given |
 
-The data files are tables: a line naming the columns, then a line per time measured.
-`sim.data` holds the rows of each `Data` destination, a row reading a value by its name,
-`row["X(1)"]`, and the rows a table with the columns of the data files, which `data_to_frame`
-and `DataFrame` take.
+The data files are tables: a line naming the columns, then a line per time measured. `sim.data`
+holds the rows of each `Data` destination; a row reads a value by its name, `row["X(1)"]`, and
+the rows form a table with the columns of the data files, which `data_to_frame` and `DataFrame`
+take.
 
-A phase of one's own is a subtype of `TensorMixedStates.AbstractPhase`, which replaces the
-union `Phases`, with the fields `name`, `time_start` and `final_measurements`, and it runs by
+A phase of one's own is a subtype of `TensorMixedStates.AbstractPhase`, which replaces the union
+`Phases`, with the fields `name`, `time_start` and `final_measurements`, and it runs by
 `run_phase(phase, sim, done)`, or step by step by `prepare_phase`, `step_count` and `run_step`,
-see [Extending TMS](extending.md). `run_steps`, `resume_step` and `Algo` are gone,
-`TensorMixedStates.EvolutionAlgorithm` and `TensorMixedStates.SearchAlgorithm` taking the place
-of the last.
+see [Extending TMS](extending.md). `run_steps`, `resume_step` and `Algo` are gone;
+`TensorMixedStates.EvolutionAlgorithm` and `TensorMixedStates.SearchAlgorithm` take the place of
+the last.
 
 ## Operators, sites and states
 
@@ -181,7 +181,7 @@ Some results change without any edit beyond those above:
 - **The truncation.** A field of `Limits` left out takes the default of the function the limits
   are given to, almost everywhere the cutoff `1e-26`, which discards the singular values below
   1e-13 of the norm, what rounding leaves, where 1.x kept everything. The bond dimensions are
-  smaller, the results differing at the level of rounding. `Limits(maxdim = 50)` truncates at
+  smaller, and the results differ at the level of rounding. `Limits(maxdim = 50)` truncates at
   `1e-26` as well, and `Limits(cutoff = 0)` keeps everything.
 - **`Tdvp`** enlarges the bonds of a state whose bond dimension is below both 5 and `maxdim`
   before a step, which makes an evolution from a product state much more precise, and
