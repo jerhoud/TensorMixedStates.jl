@@ -215,8 +215,9 @@ the description of a simulation, which `runTMS` runs.
   `Data` (a `Data` alone in a run without a directory), `d => atol` or
   `d => (atol = …, rtol = …)`, or a list of them: every error of `d`, `err(c)`, within
   `atol + rtol * |c|`, at every row, the samples stopping at the first that reaches it, the same
-  whichever process runs them, those an earlier launch merged kept (default `[]`, all the
-  `samples`)
+  whichever process runs them, those an earlier launch merged kept; in the column `log_weight`
+  of trajectories, `c` is the logarithm of the mean weight and `err(c)` the relative error on
+  that weight, which `atol` bounds (default `[]`, all the `samples`)
 - `min_samples`: the samples each row of `d` holds before its `tol` is looked at, so that it
   does not stop on an error underestimated by chance (default 10)
 
