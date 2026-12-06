@@ -10,15 +10,15 @@ phases, each acting on the state and making its measurements.
 The following phases are available:
 
 - `CreateState`: create a simple state
-- `GroundState`: compute the ground state using dmrg (requires a pure state)
-- `ToMixed`: go from pure representation to mixed representation
+- `GroundState`: compute the ground state using DMRG (requires a pure state)
+- `ToMixed`: go from the pure representation to the mixed one
 - `ConvertState{R}`: go to representation `R`, of which `ToMixed` is `ConvertState{Mixed}`
 - `Evolve`: do Hamiltonian or Lindbladian evolution
 - `Gates`: apply some gates
 - `PartialTrace`: trace the system over some sites (requires a mixed state)
 - `Weaken`: conserve less, for instance a strong symmetry asked for weakly (see `weaken`)
 - `SteadyState`: compute the steady state of a Lindblad equation (requires a mixed state)
-- `Thermalize`: take a mixed state towards the thermal state of a hamiltonian, by evolution in
+- `Thermalize`: take a mixed state towards the thermal state of a Hamiltonian, by evolution in
   imaginary time
 - `SaveState`: write the state to disk in an HDF5 file
 - `LoadState`: read back a state written by `SaveState`
@@ -33,7 +33,7 @@ correlations at two times need, see the example `examples/high_level/two_time_co
 The measurements read `:state`, and a named state by a list `:φ => [...]`, see
 [Measurements](measurements.md).
 
-With these phases we define a `SimData` object that describes the simulation and finally, we call
+With these phases, we define a `SimData` object that describes the simulation; finally, we call
 
 ```julia
 runTMS(simdata)
@@ -53,8 +53,8 @@ in pieces, a helper returning the several phases it needs rather than a single o
 ## Examples
 
 TMS is made for open systems, so here is one: six qubits evolving under a transverse
-field Ising hamiltonian while each of them jumps from up to down. `CreateState{Mixed}` is what
-makes the state a density matrix, and the `Dissipator` terms added to the hamiltonian are what
+field Ising Hamiltonian while each of them jumps from up to down. `CreateState{Mixed}` is what
+makes the state a density matrix, and the `Dissipator` terms added to the Hamiltonian are what
 turn the evolution into a Lindblad equation.
 
 ```julia
@@ -92,7 +92,7 @@ time  Z(1)               Z(2)               Z(3)               Z(4)             
 The qubits start pure and pointing up; by the end the magnetization has reversed and the
 purity has fallen to 0.11: a mixed state, which no single wave function can represent.
 
-A longer one, the tight binding chain of fermions with dephasing noise. The hopping and the
+A longer one: the tight-binding chain of fermions with dephasing noise. The hopping and the
 dephasing both conserve the number of fermions, so the sites are told to conserve it,
 `Fermion(conserve = N)`, and the tensors become block sparse, see [What it saves](@ref).
 Since the jump operators, `N`, commute with that number, it could also be conserved
@@ -148,8 +148,8 @@ in particular:
 - `running`: present during the computation, naming the machine and the process running it.
   `runTMS` refuses to start in a directory where another run may be going on. A file left by
   a process of the same machine that no longer exists, killed for instance, is replaced with
-  a warning in the log; any other is removed by hand;
-- `error`: the error that ended the run, if one did, that of a sample too, whose part holds the
+  a warning in the log; any other must be removed by hand;
+- `error`: the error that ended the run, if any, including that of a sample, whose part holds the
   whole error;
 - `lock`: guards the files several processes share;
 - with samples, `branch.h5`, `queue.json`, `merged.jls`, `parts` and `pending`: the branch point,
@@ -189,12 +189,12 @@ runTMS(sim_data;
 `checkpoint_interval` is the time between two saves; `0`, the default, means no periodic save.
 Even then, a stop, from `max_time`, the `stop` file or an interrupt, writes a checkpoint, so
 that the simulation can always be resumed. `max_time` is a wall clock budget: once it is past,
-the simulation writes a checkpoint and returns instead of carrying on. Set it comfortably below the limit
-of your batch job, since a checkpoint is only taken between two sweeps, two steps or two
-phases: a sweep that lasts ten minutes delays the stop by up to ten minutes.
+the simulation writes a checkpoint and returns instead of carrying on. Set it comfortably below
+the limit of your batch job, since a checkpoint is only taken between two sweeps, two steps or
+two phases: a sweep that lasts ten minutes delays the stop by up to ten minutes.
 
-A checkpoint is written in the simulation directory, the state and the rest of the
-simulation, its time, its values and where its files were, to `checkpoint-1.h5` or
+A checkpoint, holding the state and the rest of the simulation (its time, its values and where
+its files were), is written in the simulation directory to `checkpoint-1.h5` or
 `checkpoint-2.h5`, and `checkpoint.json` names that file. It goes to the file the previous
 checkpoint does not use, and `checkpoint.json` is moved into place last, so an interruption at
 any point of the save leaves the previous checkpoint intact. A checkpoint is refused when it
@@ -217,8 +217,8 @@ completed does nothing. A simulation that never wrote one runs again from the st
 Output files are cut back to the length they had at the checkpoint before the simulation
 continues, so the measurements written between the last checkpoint and the interruption
 are not duplicated. The result is the same file as an uninterrupted run would have
-produced. A `Data` object is put back as it was at the checkpoint, the values measured after
-it dropped. The log is the exception: it keeps the history of every run, so what an
+produced. A `Data` object is put back as it was at the checkpoint, and the values measured after it
+are dropped. The log is the exception: it keeps the history of every run, so what an
 interrupted run wrote after its last checkpoint stays, with the line saying why it stopped,
 followed by the line marking the resume and by the steps done again from the checkpoint.
 
@@ -236,7 +236,7 @@ byte for byte, as the copy `prog.jl` in the directory, include the same files as
 `prog`, and be given the same command line arguments, which `prog_args.json` holds when there
 are some. Editing the program or a file it includes and running it again under the same name
 thus reports an error instead of quietly continuing something else. To resume with the edited
-program all the same, more time or other threads for instance, copy it onto `prog.jl`, the
+program all the same, with more time or other threads for instance, copy it onto `prog.jl`, the
 files it includes into `prog`, and its arguments into `prog_args.json`, or set the environment
 variable `TMS_ACCEPT_PROGRAM=1`, which the log notes; to start over, put a file `restart` in
 the directory or give the simulation another name. The files included before
@@ -260,7 +260,7 @@ Three things ask a running simulation to stop, and all three write a checkpoint 
   limit does the same without a file,
 - an interrupt, that is `Ctrl-C`.
 
-`max_time` is the one to reach for in batch, since it does not depend on how the queueing
+`max_time` is the one to reach for in batch jobs, since it does not depend on how the queueing
 system signals its jobs. The `stop` file is removed when the simulation next starts, so it
 never blocks a later run.
 
@@ -318,10 +318,10 @@ runTMS(SimData(
 
 The function is given `c.sample`, the index of the sample, and `c.rng`, the generator it draws
 the disorder with, and returns the phases of that sample. It must draw with `c.rng` alone, so
-that a sample can be made again, and return the same phases, by type and name, for every
-sample: only their operators and values change. It is called once when the `SimData` is
-written, so that its phases are checked before the run, and the phases of each sample are
-checked again before it runs.
+that a sample can be reproduced, and must return the same phases, by type and name, for every
+sample: only their operators and values change. It is called once when the `SimData` is written,
+so that its phases are checked before the run, and the phases of each sample are checked again
+before it runs.
 
 Each sample draws with generators of its own, made from the seed of the run and the index of the
 sample: `c.rng` for its disorder, and `sim.rng` for its phases and measurements. A sample is
@@ -362,16 +362,17 @@ the samples is Gaussian. `skew(c)`, ``\sum z^3 / (\sum z^2)^{3/2}`` over the con
 that: the probability drops by about ``0.25\,\mathrm{skew}(c)^2`` (Hall 1988, Owen 2025), and a
 positive skewness means that most runs underestimate the average and a few overestimate it
 much; it is `NaN` as well for deviations beyond about ``10^{\pm 100}``, whose cubes overflow.
-The line `runTMS` writes at its end gives the number of averages to check and names the worst:
-the columns whose ``|\mathrm{skew}(c)|`` exceeds 0.3, about 2 % of probability lost, and five
-times the noise of its estimate for Gaussian samples, ``5\sqrt{6}/N_\mathrm{eff}``, which
-fewer than 14 samples cannot exceed, at a row where `err(c)` is beyond the rounding of `c`, the
-worst with its error, so that the skewness of a value zero by symmetry, made of rounding errors,
-is seen as such; the rows of weighted samples,
-trajectories, whose `N_eff` is below 30 and half of `N`, a few samples carrying the weight; the
-means that are not finite. For the skewed columns, it also counts them among the columns tested,
-counts the skewed averages among those tested and gives their first, median and last times,
-which tells a transient from a lasting doubt. A column named there makes all its error bars doubtful, not only
+The line `runTMS` writes at its end gives the number of averages to check and names the worst
+of three kinds. First, the columns whose ``|\mathrm{skew}(c)|`` exceeds both 0.3, about 2 % of
+probability lost, and five times the noise of its estimate for Gaussian samples,
+``5\sqrt{6}/N_\mathrm{eff}``, which fewer than 14 samples cannot exceed; only rows where
+`err(c)` is beyond the rounding of `c` count, and the worst is given with its error, so that
+the skewness of a value zero by symmetry, made of rounding errors, is seen as such. Second,
+the rows of weighted samples, trajectories, whose `N_eff` is below 30 and below half of `N`: a
+few samples carry the weight. Third, the means that are not finite. For the skewed columns, it
+also counts how many of the columns and of the averages tested are skewed, and gives the
+first, median and last times of the skewed averages, which tells a transient from a lasting
+doubt. A column named there makes all its error bars doubtful, not only
 those of its worst row; the others are found in the columns `skew(c)` and `N_eff`. A column not
 named is not proven right: a rare value, or a large weight, that no sample drew leaves no trace
 in the samples, and a symmetric law escapes `skew(c)`: its heavy tails make `c ± 2 err(c)`
@@ -388,71 +389,71 @@ one's own are written for each sample, without that column.
 
 ### Parts and processes
 
-The phases before the branch point run once, in the directory of the simulation, whose log
-tells them, and end with the file `branch.h5`. The samples are then run by parts, each in a
-directory of its own, `parts/1`, `parts/2`, …, with its log, which tells the phases and steps of
-its first sample only and a line for each sample: a part takes the next sample no part has
-taken, runs it, and leaves its rows in the directory `pending`. The samples ended are merged into
-the files and the `Data` of the simulation in their order, up to the first one not ended, so
-that they hold samples 1 to m, the same to the last bit whichever process ran each, unless a
-sample reads `sim.data`, which holds the samples merged when it runs, and an average never
-favours the samples that end first. An averaged file is written whole at each
-merge.
+The phases before the branch point run once, in the directory of the simulation, whose log tells
+them, and end with the file `branch.h5`. The samples are then run by parts, each in a directory
+of its own, `parts/1`, `parts/2`, …, with its log, which tells the phases and steps of its first
+sample only and a line for each sample: a part takes the next sample no part has taken, runs it,
+and leaves its rows in the directory `pending`. The samples that have ended are merged into the
+files and the `Data` of the simulation in their order, up to the first one that has not. The
+files thus hold samples 1 to m, the same to the last bit whichever process ran each (unless a
+sample reads `sim.data`, which holds the samples merged when it runs), and an average never
+favours the samples that end first. An averaged file is written whole at each merge.
 
 Running the program several times at once, `julia prog.jl & julia prog.jl & …`, runs the samples
 on as many cores, each process with its own memory: a process waits while another runs the
-phases before the branch point, takes a part, and ends when no sample is left, its `Simulation`
-holding the state of the last sample it ran and the `Data` merged so far, which `sim.data` also
+phases before the branch point, takes a part, and ends when no sample is left. Its `Simulation`
+holds the state of the last sample it ran and the `Data` merged so far, which `sim.data` also
 gives in a sample; the console says how many samples are merged and how many processes still
 run. A sample runs on a single thread, BLAS and Strided included, so that it is the same
-whatever the threads of the process, which change the rounding of the products: launch a
-process for each core instead. The `threading` of `runTMS` applies to the phases before the
-branch point; `threading = nothing` leaves the threading of the samples as it is, and their
-results may then differ by rounding from one process to another. A file a sample writes, by
-`SaveState` for instance, needs a name of its own for each sample, `"state$(c.sample).h5"`: the
-processes write at once.
+whatever the threads of the process, which change the rounding of the products: launch a process
+for each core instead. The `threading` of `runTMS` applies to the phases before the branch
+point; `threading = nothing` leaves the threading of the samples as it is, and their results may
+then differ by rounding from one process to another. A file a sample writes, by `SaveState` for
+instance, needs a name of its own for each sample, `"state$(c.sample).h5"`: the processes write
+at once.
 
 ### Resuming and prolonging
 
 A part stopped, or left by a process that died, is taken over by the next process, which resumes
-it where its checkpoint is. The file `stop` stops all the parts in the directory of the
-simulation, one part in its own; a run finding no other process running removes it. A sample
-that fails, or that cannot be merged, makes the other processes fail with its error once they
-end their sample, and the next run tries it again. The environment variable `TMS_SAMPLES`
-overrides `samples`: running the program again with `TMS_SAMPLES=2000` after 1000 samples goes
-on with sample 1001 from the branch point, without running the phases before it again, and
-writes the same files as 2000 samples in one run. With fewer samples than those merged, a run
-changes nothing. A run is prolonged with the minor version of Julia that started it; another
-version of TensorMixedStates goes on when it reads its files, which the log notes, the samples
-then coming from two versions.
+it where its checkpoint is. The file `stop` stops all the parts when put in the directory of the
+simulation, and one part when put in its own; a run finding no other process running removes it.
+A sample that fails, or that cannot be merged, makes the other processes fail with its error
+once they end their sample, and the next run tries it again. The environment variable
+`TMS_SAMPLES` overrides `samples`: running the program again with `TMS_SAMPLES=2000` after 1000
+samples goes on with sample 1001 from the branch point, without running the phases before it
+again, and writes the same files as 2000 samples in one run. With fewer samples than those
+merged, a run changes nothing. A run is prolonged with the minor version of Julia that started
+it; another version of TensorMixedStates goes on when it reads its files, which the log notes,
+the samples then coming from two versions.
 
 ### Stopping on a tolerance
 
 A tolerance stops the samples once their averages are precise enough: with
-`tol = "energy" => 1e-3`, or `"energy" => (atol = 1e-3, rtol = 1e-2)`, or a list of them,
-the samples stop at the first whose errors in `energy`, every `err(c)` at every row, are within
+`tol = "energy" => 1e-3`, or `"energy" => (atol = 1e-3, rtol = 1e-2)`, or a list of them, the
+samples stop at the first whose errors in `energy`, every `err(c)` at every row, are within
 `atol + rtol * |c|`, every row holding at least `min_samples` samples, 10 by default, so that an
 error underestimated by chance does not stop them; `samples` is then the most that runs. A
 quantity constant over the first samples, as a rare event, has an error of zero there: raise
 `min_samples` above the samples it takes to show. The tolerance names an averaged file or
 `Data`, a `Data` alone in a run without a directory. The samples merged are the same whichever
-process runs them, the samples running beyond the first that reaches the tolerance ending
-without being merged. A program run again with a tighter tolerance goes on from the samples
-merged; with a looser one, it keeps them.
+process runs them: the samples after the first that reaches the tolerance end without being
+merged. A program run again with a tighter tolerance goes on from the samples merged; with a
+looser one, it keeps them.
 
 ## Measurements
 
 Measurements are specified in the `measurements` field of `Evolve`, `GroundState`,
-`SteadyState`, `Thermalize` and `Update`, taken after its steps, and in the
-`final_measurements` field of every phase and of `SimData`, taken at its end. They take the form of a pair or list of pairs.
+`SteadyState`, `Thermalize` and `Update`, taken after its steps, and in the `final_measurements`
+field of every phase and of `SimData`, taken at its end. They take the form of a pair or list of
+pairs.
 
 ```julia
 measurements = destination => measurements
 measurements = [ dest1 => meas1, dest2 => meas2, ...]
 ```
 
-The possible measurements are described on the [Measurements](measurements.md) page, the
-values the phases provide, `:step` or `:energy`, included. A destination is a file, a JSON Lines
+The possible measurements are described on the [Measurements](measurements.md) page, including
+the values the phases provide, `:step` or `:energy`. A destination is a file, a JSON Lines
 file or a `Data` object, which keeps the values in the program;
 the destinations and the format of what they hold are described in
 [Output](@ref measure-output).
