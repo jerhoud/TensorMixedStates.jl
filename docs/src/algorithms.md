@@ -28,7 +28,7 @@ ground_state
 
 ## Steady states
 
-`steady_state` searches the steady state of a Lindbladian ``L`` by dmrg on ``L^\dagger L``,
+`steady_state` searches the steady state of a Lindbladian ``L`` by DMRG on ``L^\dagger L``,
 from a mixed state.
 
 ```@docs
@@ -101,11 +101,11 @@ evolve
 `thermalize` takes a mixed state to ``e^{-\beta H/2} \rho \, e^{-\beta H/2}``, normalized, by
 an evolution in imaginary time: from `"FullyMixed"`, the thermal state ``e^{-\beta H}/Z``.
 
-The state can be checked without an exact reference: the energy is ``-d \log Z / d\beta``,
-which the `log_trace` it returns gives apart from `expect`, a thermal state commutes with
-``H``, so that a short evolution under ``-iH`` changes no measurement, and the energy falls
-towards the ground state energy, which `ground_state` gives, as ``\beta`` grows. The results
-must not move when the step is halved or the limits raised.
+The state can be checked without an exact reference: the energy is ``-d \log Z / d\beta``, which
+the `log_trace` it returns gives independently of `expect`; a thermal state commutes with ``H``,
+so that a short evolution under ``-iH`` changes no measurement; and the energy falls towards the
+ground state energy, which `ground_state` gives, as ``\beta`` grows. The results must not move
+when the step is halved or the limits raised.
 
 ```@docs
 thermalize
