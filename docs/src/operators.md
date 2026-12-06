@@ -25,7 +25,8 @@ j = 1.0
 h = 0.5
 ```
 
-There are two kinds of operators: generic (like `X`) and indexed (like `X(3)`). Indexed operators are applied to specific site numbers.
+There are two kinds of operators: generic (like `X`) and indexed (like `X(3)`). Indexed
+operators are applied to specific site numbers.
 
 Operators define Hamiltonians, for example
 
@@ -47,7 +48,7 @@ lindbladian = -im * hamiltonian + dissipators
 
 Note the factor `-im` for the Hamiltonian.
 
-They define quantum gates, the module `Circuits` giving `H`, the rotations and the controlled
+They define quantum gates; the module `Circuits` gives `H`, the rotations and the controlled
 gates, like
 
 ```@example operators
@@ -93,7 +94,7 @@ Rxy(t) = exp(-im * t * (X⊗X + Y⊗Y) / 4)
 Rxy(0.2)(2, 5)
 ```
 
-Operators can be added and multiplied using usual operators (`+`, `-`, `*`, `/`, `^`).
+Operators can be added and multiplied using the usual operators (`+`, `-`, `*`, `/`, `^`).
 
 ```@docs
 Operator
@@ -165,7 +166,7 @@ map_sites
 
 ## Operator types
 
-These types describe the operators themselves, they are mostly useful when writing functions
+These types describe the operators themselves; they are mostly useful when writing functions
 operating on operators. They are not exported: `TensorMixedStates.GenericOp`.
 
 ```@docs
