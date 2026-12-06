@@ -103,7 +103,7 @@ The articles the methods of TMS come from, each with what it gives TMS. To cite 
 - J. Cui, J. I. Cirac and M. C. Bañuls, *Variational Matrix Product Operators for the Steady
   State of Dissipative Quantum Systems*, Phys. Rev. Lett. 114, 220601 (2015),
   [doi:10.1103/PhysRevLett.114.220601](https://doi.org/10.1103/PhysRevLett.114.220601),
-  [arXiv:1501.06786](https://arxiv.org/abs/1501.06786): `steady_state`, by dmrg on
+  [arXiv:1501.06786](https://arxiv.org/abs/1501.06786): `steady_state`, by DMRG on
   ``L^\dagger L``.
 
 ## Gaussian states
