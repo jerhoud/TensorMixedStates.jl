@@ -23,6 +23,8 @@ own:
     imports a type it uses, as with `using TensorMixedStates: AbstractPhase`. The site types,
     the operators and the measurements of one's own are not concerned.
 
+The docstrings of these functions are gathered in [Extension interface](@ref).
+
 ## Site types of one's own
 
 A site type is a subtype of [`AbstractSite`](@ref) that defines [`dim`](@ref), declares its

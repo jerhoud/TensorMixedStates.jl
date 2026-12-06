@@ -65,7 +65,7 @@ precompile_workload = false
 
 The compilation of TMS then takes about ten seconds and less than 1 GB, the packages it uses
 taking about 2 GB the first time, but each new session compiles what it uses as it runs: the
-first simulation of [High Level Interface](@ref) takes about three minutes rather than six
+first simulation of [Simulations](@ref simulations-guide) takes about three minutes rather than six
 seconds.
 
 ## A first example

@@ -1,4 +1,4 @@
-# High Level Interface
+# [Simulations](@id simulations-guide)
 
 ## Framework
 

@@ -59,6 +59,8 @@ L = -im * ham + sum(Dissipator(sqrt(0.1) * Sm)(i) for i in 1:10)          # a Li
 gates = CX(1, 2) * H(1)                   # a product acts right to left: H first
 noisy = depolarizing_channel(0.01)(3)        # a channel, for a mixed state
 myop = named([1 1 ; 1 -1] / √2, "MyOp")   # an operator of one's own
+zz = sum(Z(i) * Z(j) for (i, j) in square_lattice(4, 4))  # also line_graph(n), circle_graph,
+                                                          # complete_graph: lists of edges
 ```
 
 `X`, `Y`, `Z`, `Sp`, `Sm`, `N` on qubits; `C`, `N` on fermions; `A`, `N` on bosons; `Sx`, `Sy`,

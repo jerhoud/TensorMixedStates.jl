@@ -5,6 +5,7 @@
 ```@docs
 AbstractSite
 dim(::AbstractSite)
+TensorMixedStates.fermion_species
 ```
 
 The state `"FullyMixed"` represents the infinite temperature mixed state, that is a density matrix proportional to the identity matrix.

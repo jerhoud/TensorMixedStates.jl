@@ -11,7 +11,7 @@ This manual presents the objects of TMS one after the other, sites, states, oper
 the algorithms and the measurements, with small examples run directly from Julia, and ends
 with the states held without truncation, exact and Gaussian; how to choose and check the
 parameters is the subject of [Choosing and checking the parameters](accuracy.md). The pages
-that follow build on it: [High Level Interface](@ref) shows how to write a whole simulation as
+that follow build on it: [Simulations](@ref simulations-guide) shows how to write a whole simulation as
 a list of phases, which writes its results to files and can be stopped and resumed, the way
 most programs are written; [Quantum trajectories](@ref) draws pure states at random whose
 average is the density matrix; [Conserving a quantity](@ref) tells how the conservation of a

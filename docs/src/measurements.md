@@ -216,8 +216,9 @@ their `measurements`, given as pairs `destination => measurements`. The destinat
   returns, each the time then the pairs `name => value` measured, `row["X(1)"]` reading a value
   as it was measured, and a cell of it by its column, below, `row["Z(2)"]` for the value `Z`
   of every site. The rows are also a table, of the package `Tables.jl`, whose columns are
-  those of a text table of the same measurements, below, which `DataFrame(rows)`,
-  `CSV.write(file, rows)` and `data_to_frame(rows)` take.
+  those of a text table of the same measurements, below, which `DataFrame(rows)` and
+  `data_to_frame(rows)` take after `using DataFrames`, and `CSV.write(file, rows)` after
+  `using CSV`.
 
   ```julia
   Data("mydata") => [TraceDeviation, X(1), Y]

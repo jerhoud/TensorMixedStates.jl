@@ -37,7 +37,8 @@ makedocs(
             "algorithms.md",
             "measurements.md",
             "highlevel.md",
-            "others.md"
+            "others.md",
+            "interface.md"
         ]
     ],
     checkdocs=:exports,
@@ -59,7 +60,7 @@ const guides = [
     ("correspondence.md", "Coming from QuTiP or ITensors", "their functions next to those of TMS"),
     ("manual.md", "Manual", "sites, states, operators, algorithms and measurements, with examples"),
     ("accuracy.md", "Choosing and checking the parameters", "the truncation, the time step, the sweeps"),
-    ("simulations.md", "High level interface", "simulations as phases, their files and checkpoints"),
+    ("simulations.md", "Simulations", "simulations as phases, their files and checkpoints"),
     ("conservation.md", "Conserving a quantity", "weak and strong symmetries, and what they save"),
     ("trajectories.md", "Quantum trajectories", "pure states drawn at random, whose average is the density matrix"),
     ("performance.md", "Threads and performance", "threads, BLAS, long sums"),
@@ -67,6 +68,37 @@ const guides = [
     ("upgrading.md", "Upgrading from 1.x", "the names, keywords and defaults that changed in 2.0"),
     ("bibliography.md", "Bibliography", "the articles the methods of TMS come from, and what each gives it"),
 ]
+# the sections of the reference that explain rather than list, added to llms-full.txt after the
+# guides
+const reference_sections = [
+    ("algorithms.md", "### Time dependent evolvers"),
+    ("measurements.md", "## Real and complex values"),
+    ("measurements.md", "## Two copies of the state"),
+    ("measurements.md", "## [Output](@id measure-output)"),
+    ("others.md", "### How the MPO is built, and what it costs"),
+]
+
+# the section of the page `path` under its line `heading`, up to the next heading of the same level
+# or above, the lines of code blocks, where a comment looks like a heading, not taken for headings
+function section(path, heading)
+    lines = readlines(path)
+    level(l) = (m = match(r"^(#+) ", l); isnothing(m) ? nothing : length(m[1]))
+    i = findfirst(==(heading), lines)
+    if isnothing(i)
+        error("llms-full.txt: $path has no heading \"$heading\"")
+    end
+    stop, fenced = length(lines) + 1, false
+    for k in i+1:length(lines)
+        if startswith(lstrip(lines[k]), "```")
+            fenced = !fenced
+        elseif !fenced && !isnothing(level(lines[k])) && level(lines[k]) ≤ level(heading)
+            stop = k
+            break
+        end
+    end
+    return join(lines[i:stop-1], "\n")
+end
+
 let build = joinpath(@__DIR__, "build"), src = joinpath(@__DIR__, "src")
     open(joinpath(build, "llms.txt"), "w") do io
         println(io, "# TensorMixedStates\n")
@@ -84,6 +116,10 @@ let build = joinpath(@__DIR__, "build"), src = joinpath(@__DIR__, "src")
     open(joinpath(build, "llms-full.txt"), "w") do io
         for (file, _, _) in guides
             println(io, read(joinpath(src, file), String))
+        end
+        println(io, "# Sections of the reference\n")
+        for (file, heading) in reference_sections
+            println(io, section(joinpath(src, file), heading), "\n")
         end
     end
 end
