@@ -15,20 +15,18 @@ A Julia library to simulate closed and open quantum systems, pure and mixed stat
 matrix product states.
 
 TMS represents the density matrix of the system as a matrix product state. It offers
-manipulations of systems and states, a rich set of sites and operators that the user can
-extend, and the algorithms that go with them: ground states by DMRG, Hamiltonian and
-Lindbladian evolution by TDVP and others, thermal states by evolution in imaginary time, and
-the application of gates, noisy ones included. It prepares states such as Fermi seas, GHZ,
-Dicke and AKLT states, and the fully mixed state of a sector. Open systems can also be followed
-by quantum trajectories, pure states drawn at random whose average is the density matrix. Small
-systems can also be held
-whole, without truncation, by `ExactState`, which runs the same programs exactly to check a
-simulation, and free models, quadratic in fermions, by `GaussianState`, exactly at hundreds of
-sites (experimental).
-Being built on ITensor, it computes fast and runs in parallel naturally. Its syntax for
-operators is meant to make observables, gates, Hamiltonians and Lindbladians easy to write,
-and an optional high level interface expresses a whole simulation in a few lines, averages over
-disorder included, whose samples several processes share.
+manipulations of systems and states, a rich set of sites and operators that the user can extend,
+and the algorithms that go with them: ground states by DMRG, Hamiltonian and Lindbladian
+evolution by TDVP and others, thermal states by evolution in imaginary time, and the application
+of gates, noisy ones included. It prepares states such as Fermi seas, GHZ, Dicke and AKLT
+states, and the fully mixed state of a sector. Open systems can also be followed by quantum
+trajectories, pure states drawn at random whose average is the density matrix. Small systems can
+also be held whole, without truncation, by `ExactState`, which runs the same programs exactly to
+check a simulation, and free models, quadratic in fermions, by `GaussianState`, exactly at
+hundreds of sites (experimental). Being built on ITensor, it computes fast and runs in parallel
+naturally. Its syntax for operators is meant to make observables, gates, Hamiltonians and
+Lindbladians easy to write, and an optional high level interface expresses a whole simulation in
+a few lines, averages over disorder included, whose samples several processes share.
 
 <div align="center">
   <img src=".github/article_graph_state.png" alt="⟨Y₁Y₂Z₃⟩ against time for 8, 64 and 512 qubits, all on the exact curve" width="440">
@@ -59,7 +57,7 @@ documentation.
 
 What TMS is for is open systems: the state it carries is the density matrix, so dissipation
 is written directly into the evolution rather than approximated away. Here six qubits evolve
-under a transverse field Ising hamiltonian while each one jumps from up to down, and the high
+under a transverse field Ising Hamiltonian while each one jumps from up to down, and the high
 level interface describes the run as a list of phases, executes them, takes the measurements
 and writes everything to disk.
 
@@ -85,12 +83,12 @@ runTMS(SimData(
 ```
 
 The `Mixed` of `CreateState{Mixed}` is what makes the state a density matrix, and the
-`Dissipator` terms added to the hamiltonian are what turn the evolution into a Lindblad equation. The run writes a
-`dissipative_ising` directory: `log` for what happened, `data` for the measurements,
-`description` and `stamp` for what was asked and when, and `prog.jl`, a copy of the script
-that produced it. `data` is a table, a line naming its columns and then a line per time step:
-the magnetization on the six sites and the purity, here after the first step and at the end of
-the evolution:
+`Dissipator` terms added to the Hamiltonian are what turn the evolution into a Lindblad
+equation. The run writes a `dissipative_ising` directory: `log` for what happened, `data` for
+the measurements, `description` and `stamp` for what was asked and when, and `prog.jl`, a copy
+of the script that produced it. `data` is a table, a line naming its columns and then a line per
+time step: the magnetization on the six sites and the purity, here after the first step and at
+the end of the evolution:
 
 ```
 time  Z(1)               Z(2)               Z(3)               Z(4)               Z(5)               Z(6)               Purity
@@ -116,7 +114,7 @@ Open Quantum Systems, in June 2026, [arXiv:2606.24803](https://arxiv.org/abs/260
 their [sixteen Julia examples](https://github.com/gregoire-misguich/Introduction-to-matrix-product-states-and-tensor-networks),
 some of them written with TMS.
 
-## Article of reference
+## Reference article
 
 TMS is described in *TensorMixedStates: A Julia library for simulating pure and mixed
 quantum states using matrix product states*,
