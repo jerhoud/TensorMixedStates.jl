@@ -1,7 +1,7 @@
 # Home
 
-TensorMixedStates (TMS) is a Julia library to make simulations of closed or open quantum
-systems using Matrix Product States representations.
+TensorMixedStates (TMS) is a Julia library to simulate closed or open quantum
+systems using matrix product state representations.
 
 Version 2.0 is a rewrite of the library: a program written for 1.x needs the edits listed in
 [Upgrading from 1.x](@ref).
@@ -40,7 +40,9 @@ the machine, see [Threads and performance](@ref).
 
 ## Installation
 
-To use TMS, you need to have Julia installed on your system. Installing Julia is usually easy and fast, see [The Julia Programming Language](https://julialang.org/) for instructions. TMS requires at least Julia version 1.10.5 to run.
+To use TMS, you need to have Julia installed on your system. Installing Julia is usually easy
+and fast, see [The Julia Programming Language](https://julialang.org/) for instructions. TMS
+requires at least Julia version 1.10.5 to run.
 
 To install TMS in Julia, launch the Julia interface (by typing `julia` on the command line) and type
 
@@ -50,8 +52,8 @@ To install TMS in Julia, launch the Julia interface (by typing `julia` on the co
 
 The `]` switches the prompt to the package manager of Julia.
 
-After downloading TMS, Julia compiles it, with no interaction on the user's part, the first time
-and after each update of TMS or of a package it uses. This compilation runs small computations,
+Julia compiles TMS after downloading it, without any action from the user, the first time and
+after each update of TMS or of a package it uses. This compilation runs small computations,
 so that the first calls of a script do not wait for their own compilation, and takes about seven
 minutes and up to 8.2 GB of memory with Julia 1.13, more with Julia 1.10. On a machine with less
 memory, a login node of a cluster for instance, these computations are left out by a file
@@ -63,10 +65,10 @@ installing TMS or before the next `using TensorMixedStates`:
 precompile_workload = false
 ```
 
-The compilation of TMS then takes about ten seconds and less than 1 GB, the packages it uses
-taking about 2 GB the first time, but each new session compiles what it uses as it runs: the
-first simulation of [Simulations](@ref simulations-guide) takes about three minutes rather than six
-seconds.
+The compilation of TMS then takes about ten seconds and less than 1 GB, and that of the packages
+it uses about 2 GB the first time; but each new session compiles what it uses as it runs: the
+first simulation of the [Simulations](@ref simulations-guide) page takes about three minutes
+rather than six seconds.
 
 ## A first example
 
@@ -84,7 +86,7 @@ energy, ground = ground_state(hamiltonian, State{Pure}(mysystem, "Up");
 measure(ground, [X(1)X(n), Z])
 ```
 
-The hamiltonian flips the spins two by two, so it conserves the parity of the number of down
+The Hamiltonian flips the spins two by two, so it conserves the parity of the number of down
 spins, and the qubits are told so: the state stays in the sector it starts in, that of the
 ground state. `energy` is about `-9.7655`, and `measure` gives the correlation between the two
 ends of the chain, about `0.748`, and the magnetization along `z` on every site. The
@@ -98,7 +100,8 @@ To use TMS in your code you need to write
 using TensorMixedStates
 ```
 
-Julia script names are usually written with a .jl extension. Once you have written your script, you can execute it with
+Julia script names are usually written with a .jl extension. Once you have written your script,
+you can execute it with
 
 ```sh
 julia --threads=auto my_script.jl
@@ -114,7 +117,8 @@ You can also use TMS in the interactive Julia interpreter.
 
 You are currently reading it!
 
-You can have access to inline documentation on TMS at the Julia prompt simply by typing "?" followed by the function name or type name you are interested in. For example
+You can access the inline documentation of TMS at the Julia prompt by typing `?` followed by
+the name of the function or type you are interested in. For example
 
 ```
 ?runTMS
@@ -142,8 +146,9 @@ of the repository.
 
 For an introduction to matrix product states and tensor networks, see the lecture notes of the
 course Grégoire Misguich gave at the 9th Les Houches summer school on Computational Physics:
-Open Quantum Systems, in June 2026, available on [arXiv:2606.24803](https://arxiv.org/abs/2606.24803).
-Their [repository](https://github.com/gregoire-misguich/Introduction-to-matrix-product-states-and-tensor-networks)
+Open Quantum Systems, in June 2026, available on
+[arXiv:2606.24803](https://arxiv.org/abs/2606.24803). Their
+[repository](https://github.com/gregoire-misguich/Introduction-to-matrix-product-states-and-tensor-networks)
 holds the sixteen Julia examples the notes use, some of them written with TMS.
 
 ## Examples
@@ -230,10 +235,11 @@ messages are read with care, and they are what shapes what comes next.
 
 ## Bug reports and feature requests
 
-TMS is still in development and certainly contains bugs. If you think you have found one please report it on the
-[GitHub page](https://github.com/jerhoud/TensorMixedStates.jl).
+TMS is still in development and certainly contains bugs. If you think you have found one, please
+report it on the [GitHub page](https://github.com/jerhoud/TensorMixedStates.jl).
 
-Feature requests may also be sent on the [GitHub page](https://github.com/jerhoud/TensorMixedStates.jl).
+Feature requests may also be made on the [GitHub
+page](https://github.com/jerhoud/TensorMixedStates.jl).
 
 ## Module
 
