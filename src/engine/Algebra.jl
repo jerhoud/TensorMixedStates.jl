@@ -313,6 +313,26 @@ vanishes(c::CompactedOp) = isnothing(c.flux) ||
      abs(c.constant) ≤ rounding_tol * c.norm &&
      all(m -> normalized_norm(m) ≤ rounding_tol * c.norm, values(c.singles)))
 
+# whether the operator compacted `c` is zero but for rounding, as `vanishes`, its terms of one site
+# added up: the compaction may leave parts of the identity on several sites, which cancel together
+function zero_operator(c::CompactedOp)
+    if isnothing(c.flux)
+        return true
+    elseif !(isnothing(c.block) || all(iszero, c.block.dims))
+        return false
+    end
+    small = rounding_tol * c.norm
+    total = c.constant
+    for m in values(c.singles)
+        t = tr(m) / size(m, 1)
+        if normalized_norm(m - t * I) > small
+            return false
+        end
+        total += t
+    end
+    return abs(total) ≤ small
+end
+
 """
     addends(a)
 

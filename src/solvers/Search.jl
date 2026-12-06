@@ -178,7 +178,7 @@ end
 """
 refuse the Hamiltonian of `ground_state` of `terms` when its difference with its adjoint exceeds
 1e-8 of their size, far from rounding and from real anti-Hermitian parts, unless it vanishes as
-an operator, see `op_hermitian` of `compacted()`, the only test for `terms = nothing`
+an operator, see `hermitian_blocks` of `compacted()`, the only test for `terms = nothing`
 """
 function check_hermitian(terms::Union{Nothing, Vector{Term}}, compacted)
     if !isnothing(terms)
@@ -187,7 +187,7 @@ function check_hermitian(terms::Union{Nothing, Vector{Term}}, compacted)
             return nothing
         end
     end
-    if !op_hermitian(compacted())
+    if !hermitian_blocks(compacted())
         error("ground_state needs a Hermitian Hamiltonian, which this one is not; the steady " *
               "state of a Lindbladian is given by steady_state")
     end

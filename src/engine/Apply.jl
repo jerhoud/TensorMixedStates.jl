@@ -855,24 +855,12 @@ function keeps_trace(system::System, a::IndexedOp{IsChannel})
     return false
 end
 
-# whether the operator `u` placed on sites is unitary: u†u compacts, on the sites conserving
-# nothing, to the identity, at a cost linear in their number; the compaction leaves parts of the
-# identity in the terms of one site, which add up with the constant
+# whether the operator `u` placed on sites is unitary: u†u minus the identity compacts to zero, see
+# `zero_operator`, on the sites conserving nothing, at a cost linear in their number
 function is_unitary(system::System, u::IndexedOp{IsOperator})
-    c = compacted_op(conserving_nothing(system), dag(u) * u)
-    if !(isnothing(c.block) || all(iszero, c.block.dims))
-        return false
-    end
-    small = rounding_tol * c.norm
-    total = c.constant
-    for m in values(c.singles)
-        t = tr(m) / size(m, 1)
-        if normalized_norm(m - t * I) > small
-            return false
-        end
-        total += t
-    end
-    return abs(total - 1) ≤ small
+    plain = conserving_nothing(system)
+    c = compacted_op(plain, dag(u) * u)
+    return zero_operator(combined(plain, [(c, 1), (power(c, 0), -1)]))
 end
 
 # the different fluxes, in the strongly conserved quantities `names`, of the Kraus operators of the
