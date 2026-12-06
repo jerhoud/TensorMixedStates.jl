@@ -8,14 +8,16 @@ dim(::AbstractSite)
 TensorMixedStates.fermion_species
 ```
 
-The state `"FullyMixed"` represents the infinite temperature mixed state, that is a density matrix proportional to the identity matrix.
+The state `"FullyMixed"` represents the infinite temperature mixed state, that is, a density
+matrix proportional to the identity matrix.
 
 ```@docs
 Id
 F
 ```
 
-There are eight predefined site types `Qubit`, `Qudit`, `Spin`, `Boson`, `Fermion`, `Electron`, `Tj` and `Qboson`.
+There are eight predefined site types: `Qubit`, `Qudit`, `Spin`, `Boson`, `Fermion`, `Electron`,
+`Tj` and `Qboson`.
 
 ## Qubit
 
