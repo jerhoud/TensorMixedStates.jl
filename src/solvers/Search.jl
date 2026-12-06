@@ -176,6 +176,35 @@ function check_orthogonal(state::AbstractState, args::NamedTuple, weight::Union{
 end
 
 """
+refuse the Hamiltonian of `ground_state` of `terms` when its difference with its adjoint exceeds
+1e-8 of their size, far from rounding and from real anti-Hermitian parts, unless it vanishes as
+an operator, see `op_hermitian` of `compacted()`, the only test for `terms = nothing`
+"""
+function check_hermitian(terms::Union{Nothing, Vector{Term}}, compacted)
+    if !isnothing(terms)
+        diff = reduced([ terms ; scaled(-1, map(dag, terms)) ])
+        if sum(term_size, diff; init = 0.0) ≤ 1e-8 * sum(term_size, terms; init = 0.0)
+            return nothing
+        end
+    end
+    if !op_hermitian(compacted())
+        error("ground_state needs a Hermitian Hamiltonian, which this one is not; the steady " *
+              "state of a Lindbladian is given by steady_state")
+    end
+    return nothing
+end
+
+# the Hamiltonian `h` of a search refused when it is not Hermitian, see `check_hermitian`: from
+# the terms of the operator given, before `mpo_limits` truncates it, or from its PreMPO `pre`
+function check_hermitian(pre::PreMPO{Pure}, h)
+    sys = pre.system
+    terms = h isa IndexedOp ? developed(sys, gathered(sys, followed_operator(h))) :
+            length(pre.parts) == 1 ? only(pre.parts).terms : nothing
+    check_hermitian(terms, () -> length(pre.parts) == 1 ? only(pre.parts) :
+                                 combined(sys, [ (c, 1) for c in pre.parts ]))
+end
+
+"""
     ground_state(hamiltonian, state; algo, limits = Limits(), mpo_limits = Limits(),
                  orthogonal_to = [], weight = nothing)
 
@@ -185,7 +214,7 @@ the ground state of the Hamiltonian, searched from the pure `state` by the metho
 see `Limits`, may give one value per sweep, with a default cutoff of `1e-26`, and `mpo_limits`
 truncates the MPO of the Hamiltonian, see `PreMPO` (default none). A mixed state is
 refused: search the pure state and mix it; the steady state of a Lindbladian is given by
-`steady_state`.
+`steady_state`. A Hamiltonian that is not Hermitian is refused.
 
 Given `orthogonal_to`, eigenstates of the Hamiltonian found before, the search gives the lowest
 eigenstate orthogonal to them, an excited state, `weight` times their projectors being added to
@@ -207,6 +236,7 @@ function ground_state(hamiltonian, state::State{Pure};
                       weight::Union{Nothing, Real} = nothing)
     algo = search_algo(algo, "ground_state")
     pre = prepared_operator(state, hamiltonian, mpo_limits)
+    check_hermitian(pre, hamiltonian)
     args = orthogonal_args(state, pre, orthogonal_to, weight)
     mpo = cached_mpos(() -> make_mpo(pre), pre, :mpo, nothing)
     e, st = search(algo, mpo, state, limits; args...)

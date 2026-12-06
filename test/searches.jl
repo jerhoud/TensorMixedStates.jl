@@ -451,6 +451,40 @@ end
     null = "the search divides by the norm of the state, which is zero, as for the null state"
     @test_throws null ground_state(h, 0 * st; algo)
     @test_throws "as for the null state" steady_state(Dissipator(Sm)(1), 0 * ρ; algo)
+    # a Hamiltonian that is not Hermitian, whose search gave a wrong energy, different on State
+    # and ExactState, refused by both, by the phase and for an excited state
+    nh = "ground_state needs a Hermitian Hamiltonian"
+    @test_throws nh ground_state(-im * h, st; algo)
+    @test_throws nh ground_state(h + 1e-6im * X(1), st; algo)
+    @test_throws nh ground_state(-im * h, st; algo, orthogonal_to = [st])
+    @test_throws nh ground_state(-im * h, ExactState(st))
+    @test_throws nh ground_state(Evolver(-im * h), ExactState(st))
+    @test_throws nh runTMS(SimData(phases = [
+        CreateState{Pure}(2, Qubit(), "Up"), GroundState(; hamiltonian = -im * h, algo)]);
+        output = devnull)
+    A = Sp(1) * Sm(2)
+    @test_throws nh ground_state(PreMPO(st, [A, A]), st; algo)
+    fermions = State{Pure}(System(3, Fermion(conserve = N)), ["Occ", "Emp", "Emp"])
+    @test_throws nh ground_state(dag(C)(1) * C(3), fermions; algo)
+    # accepted: complex coefficients on a charged system, a part of rounding size, terms Hermitian
+    # together, fermions, and a long-range Hamiltonian whose MPO is truncated
+    hc = cis(0.3) * Sp(1) * Sm(2) + cis(-0.3) * Sm(1) * Sp(2) + 0.5 * Z(1)
+    sq = State{Pure}(System(2, Qubit(conserve = N)), ["Up", "Dn"])
+    @test ground_state(hc, sq; algo).energy ≈ ground_state(hc, ExactState(sq)).energy atol = 1e-8
+    @test ground_state(h + 1e-15im * X(1), st; algo).energy ≈ ground_state(h, st; algo).energy
+    # an asymmetry of the size of noise in data, far below the 1e-8 of the refusal
+    noisy = Sp(1) * Sm(2) + (1 + 1e-12) * Sm(1) * Sp(2) + 0.5 * Z(1)
+    @test ground_state(noisy, sq; algo).energy ≈ ground_state(noisy, ExactState(sq)).energy atol = 1e-8
+    # from a random state, |↑↑⟩ being an eigenstate of A + A† that Lanczos does not leave
+    r2 = random_state(Pure, System(2, Qubit()), 2; rng = Xoshiro(41))
+    @test ground_state(PreMPO(r2, [A, dag(A)]), r2; algo).energy ≈ -1 atol = 1e-8
+    # from a random state of the sector: two-site sweeps from |100⟩ never see the hopping to site 3
+    spread = random_state(Pure, fermions.system, ["Occ", "Emp", "Emp"], 4; rng = Xoshiro(43))
+    @test ground_state(dag(C)(1) * C(3) + dag(C)(3) * C(1), spread; algo).energy ≈ -1 atol = 1e-8
+    long = sum(cis(0.2 * (j - i)) / (j - i)^1.5 * Sp(i) * Sm(j) +
+               cis(-0.2 * (j - i)) / (j - i)^1.5 * Sm(i) * Sp(j) for i in 1:6 for j in i+1:6)
+    six = random_state(Pure, System(6, Qubit()), 4; rng = Xoshiro(42))
+    @test ground_state(long, six; algo, mpo_limits = Limits(maxdim = 2)).state isa State{Pure}
     # the options of ITensorMPS are not passed on, `outputlevel` included
     @test_throws MethodError ground_state(X(1) * X(2), st; algo, outputlevel = 1)
     @test_throws MethodError steady_state(Dissipator(Sm)(1), ρ; algo, outputlevel = 1)

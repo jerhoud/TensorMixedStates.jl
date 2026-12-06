@@ -438,6 +438,7 @@ function run_phase(phase::GroundState, sim::Simulation, done::Int)
     end
     start = time()
     pre = prepared_operator(state, phase.hamiltonian, phase.mpo_limits)
+    check_hermitian(pre, phase.hamiltonian)
     args = orthogonal_args(state, pre, ms, phase.weight)
     log_message(sim, isempty(args) ? "Searching the ground state" :
                      "Searching an excited state, of weight $(args.weight)")

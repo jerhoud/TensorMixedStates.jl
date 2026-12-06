@@ -8,6 +8,12 @@ This file starts with the release in preparation. For what came before, see the
 archived as the [codebase release](https://doi.org/10.21468/SciPostPhysCodeb.72-r1.28) of
 the reference article.
 
+## [Unreleased]
+
+### Fixed
+
+- `ground_state` and the phase `GroundState` refuse a Hamiltonian that is not Hermitian, as `-im * h`, whose search gave a wrong energy, different on a `State` and on an `ExactState`.
+
 ## [2.4.0] - 2026-12-04
 
 ### Added

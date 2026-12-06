@@ -336,8 +336,11 @@ function ground_state(hamiltonian, state::ExactState{Pure};
                       weight::Union{Nothing, Real} = nothing)
     system = state.system
     # as the MPS takes it, the evolver of the Hamiltonian as the Hamiltonian
-    H, c = exact_acting(Pure, system,
-                        followed_operator(searched_operator(system, hamiltonian, "ground_state")))
+    a = followed_operator(searched_operator(system, hamiltonian, "ground_state"))
+    # on the sites conserving nothing, where an operator of no definite flux compacts too
+    plain = conserving_nothing(system)
+    check_hermitian(developed(plain, gathered(plain, a)), () -> compacted_op(plain, a))
+    H, c = exact_acting(Pure, system, a)
     refs = map(orthogonal_to) do m
         if !(m isa Union{ExactState{Pure}, State{Pure}})
             error("ground_state searches a state orthogonal to pure states, not to a $(typeof(m))")

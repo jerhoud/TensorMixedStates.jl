@@ -348,6 +348,15 @@ hermitian_blocks(c::CompactedOp) =
     isnothing(c.flux) || (c.flux == QN() && vanishes(combined(c.system, [(c, 1), (c', -1)])))
 
 """
+    op_hermitian(c)
+
+whether the operator compacted `c` is Hermitian: by its terms when it keeps them, see
+`is_hermitian`, else by its blocks, see `hermitian_blocks`
+"""
+op_hermitian(c::CompactedOp) =
+    isnothing(c.terms) ? hermitian_blocks(c) : is_hermitian(c.system, c.terms, c.norm)
+
+"""
     PreparedOp(op, plain)
 
 an operator placed on sites made ready to be measured on the states of a system, see
@@ -361,9 +370,7 @@ struct PreparedOp
     hermitian::Bool
 end
 
-PreparedOp(c::CompactedOp{Pure}, plain::Bool) =
-    PreparedOp(c, plain,
-               isnothing(c.terms) ? hermitian_blocks(c) : is_hermitian(c.system, c.terms, c.norm))
+PreparedOp(c::CompactedOp{Pure}, plain::Bool) = PreparedOp(c, plain, op_hermitian(c))
 
 """
     worth_keeping(p)
