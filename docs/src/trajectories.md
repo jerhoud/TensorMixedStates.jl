@@ -119,7 +119,11 @@ are small enough, `TMS_SAMPLES` prolongs a finished run, and the program launche
 at once
 shares them between the processes. A pure state prepared once, a ground state for instance,
 becomes the starting point of every trajectory by `ConvertState{Trajectory}()` after the phase
-that computes it. The value `:jumps` counts the jumps the dissipators of the `Evolve` phases drew
+that computes it.
+
+### Jumps
+
+The value `:jumps` counts the jumps the dissipators of the `Evolve` phases drew
 in the trajectory `:state` since a phase put it there, 0 before the first: `"jumps" => :jumps`
 gives their mean number, and `EachSample` that of each trajectory. The value `:jump_list` lists
 them, each as `(time, dissipator, kraus)`: its time, the dissipator as written and placed, as
@@ -129,6 +133,8 @@ them, each as `(time, dissipator, kraus)`: its time, the dissipator as written a
 `evolve(…; jumps = list)` gives the same list outside a simulation. The values `:log_weight`,
 `:jumps` and `:jump_list` belong to the run: no phase of a simulation making trajectories may set
 them.
+
+### Weights
 
 An operator that does not keep the trace, a `Gate(K)` of a `K` that is not unitary or a
 projection, a channel or an evolver that loses trace, changes the trace of the trajectory, which
@@ -152,6 +158,8 @@ weight; a truncation keeps the trace. One exception, an evolution whose operator
 whose weight has no closed form, takes the norm its steps leave, truncation included, as does a
 `PreMPO` given to `evolve` or `Evolve`, which is taken as it is: give the evolver itself.
 
+### Thermal states and postselection
+
 `thermalize` and `Thermalize` take a trajectory drawn from a mixed state, as
 `CreateState{Trajectory}(system, "FullyMixed")`, to ``e^{-\beta H/2} \psi`` normalized, its
 weight multiplied by the squared norm: the averages are those of the thermal state, and the mean
@@ -170,6 +178,8 @@ Outside a simulation, the trace of a trajectory is its weight: average `trace(t)
 and divide by the average of `trace(t)`. `thermalize` normalizes the trajectory it is given, as
 it does a mixed state: the weight is then the exponential of its `log_trace` times the trace the
 trajectory had.
+
+### With disorder
 
 With disorder, the function of `Realizations` returns the phases of the trajectory, from its
 `CreateState{Trajectory}` or `ConvertState{Trajectory}`: each sample is then one realization of

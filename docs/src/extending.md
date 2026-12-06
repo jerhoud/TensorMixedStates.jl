@@ -289,7 +289,9 @@ state. It need not be the one the state keeps its tensors on: a mixed state held
 on a doubled system, a purification, has the system of its physical sites in `system`, and the
 doubled one in a field of its own.
 
-The phases and the measurements reach the state through the methods you give:
+The phases and the measurements reach the state through the methods you give, below.
+
+### Conversions
 
 - `MyState(state::State; limits)` and `State(state::MyState; limits)` convert the state from an
   MPS and to one, for `CreateState`, which takes a state to the backend of the simulation unless
@@ -308,7 +310,10 @@ The phases and the measurements reach the state through the methods you give:
   refused for `Pure`;
 - `TensorMixedStates.ignored_options(state::MyState)` lists the options of the phases, among
   `:algo`, `:limits` and `:mpo_limits`, that the backend accepts without use, which a run notes
-  in its log when a phase gives them (none by default);
+  in its log when a phase gives them (none by default).
+
+### Measuring, applying, evolving, searching
+
 - `TensorMixedStates.expect_value(state, op::TensorMixedStates.IndexedOp)` computes the
   expectation value of an operator placed on sites, normalised by the trace, as a complex
   number, which `expect`, `measure`, and so `output`, ask for, those of the operators of one
@@ -337,7 +342,10 @@ The phases and the measurements reach the state through the methods you give:
 - `entanglement_spectrum(state::MyState, cut)` gives the spectrum across a cut, and
   `TensorMixedStates.spectrum_head(state::MyState, cut, n)` its `n` largest values for
   `EntanglementSpectrum(cut, n)`, the first `n` of the whole spectrum unless the backend finds
-  them without the others, as `GaussianState` does;
+  them without the others, as `GaussianState` does.
+
+### Saving
+
 - `TensorMixedStates.write_state(group, state)` and
   `TensorMixedStates.read_state(::Type{MyState}, group, sites)` save the state and read it back,
   for `save_state`, `load_state`, `SaveState`, `LoadState` and the checkpoints: the first writes
@@ -348,6 +356,8 @@ The phases and the measurements reach the state through the methods you give:
   subgroup, `write_state(create_group(group, "inner"), inner)`, `create_group` coming from
   HDF5, and reads it back with `read_state(State{Pure}, group["inner"], sites)`, given the
   sites it lies on.
+
+### Trajectories
 
 A backend of trajectories, `AbstractState{Trajectory}`, draws them with the code of TMS, its
 state holding the ket of the trajectory, whose trace is its weight: its methods of `apply` and
@@ -373,6 +383,8 @@ pre, state, …)`, `algo` a `Tdvp` or an `ApproxW`, which a method typing the st
 What is not linear in the density matrix, `purity`, `von_neumann_entropy`, `variance` and the
 like, is measured on the normalised ket of each trajectory by methods of the backend, as
 `ExactState` has, typed `MyState{Trajectory}`.
+
+### What follows from what
 
 The measurements of the library go through `trace`, `norm`, `entanglement_entropy` and the
 like: a state gets what its type has a method for, and a measurement or a phase it does not

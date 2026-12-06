@@ -122,6 +122,10 @@ mixedstate = mix(state1)
 nothing # hide
 ```
 
+!!! warning
+    `mix` squares the bond dimension: a pure state of bond dimension 200 becomes a density
+    matrix of 40 000. Truncate it, `mix(ψ; limits = Limits(maxdim = 100))`.
+
 For mixed states there is a local mixed state `"FullyMixed"` which corresponds to a density matrix proportional to the identity matrix (that is the infinite temperature state).
 
 If you need a local state which is not predefined, it is possible to pass its vector (or matrix for mixed states) directly. For example, we could also define `state1` by

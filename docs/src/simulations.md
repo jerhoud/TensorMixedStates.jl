@@ -296,6 +296,8 @@ phases the function of `Realizations` returns. A simulation of quantum trajector
 the same way at its first `CreateState{Trajectory}` or `ConvertState{Trajectory}`, without
 `Realizations`, see [Quantum trajectories](@ref).
 
+### Realizations
+
 ```julia
 runTMS(SimData(
     name = "disordered_ground",
@@ -327,6 +329,8 @@ thus the same whichever run computes it, and two simulations of the same `seed` 
 draw alike get the same disorder in each sample, whatever their phases: put the draw in a
 function both programs include to compare them on the same realizations.
 
+### Averages and their errors
+
 The final measurements of the `SimData` are made at the end of each sample. A file or a `Data`
 then holds averages over the samples: a row for each row of a sample, matched by its phase and
 its step, the final measurements of a phase whatever its number of steps, with the columns `N`,
@@ -350,6 +354,8 @@ sample after sample by the algorithm of West (1979), each value shifted by its v
 first sample (Chan, Golub and LeVeque 1983), accurate even when the deviation is small against
 the mean, and the third moments by the formulas of Pébay et al. (2016).
 
+### How far to trust the error bars
+
 The interval `c ± 2 err(c)` holds the exact average with a probability of 95 % when the mean of
 the samples is Gaussian. `skew(c)`, ``\sum z^3 / (\sum z^2)^{3/2}`` over the contributions
 ``z = w (x - c)`` of the samples, ``w`` their weights, one without, measures how far it is from
@@ -372,11 +378,15 @@ in the samples, and a symmetric law escapes `skew(c)`: its heavy tails make `c �
 rather too wide, but with an infinite variance `err(c)` jumps with each large value, and a stop
 on `tol` may come too early.
 
+### One row per sample
+
 `EachSample(d)` writes to `d` a row for each sample instead, after the time the column `sample`
 giving its index, 0 before the samples: the file `energies` above holds the energy of each
 sample, for distributions or analyses of one's own after the run. The value `:sample` gives the
 index of the sample to any measurement. A stream, `"stdout"` for instance, and a destination of
 one's own are written for each sample, without that column.
+
+### Parts and processes
 
 The phases before the branch point run once, in the directory of the simulation, whose log
 tells them, and end with the file `branch.h5`. The samples are then run by parts, each in a
@@ -402,6 +412,8 @@ results may then differ by rounding from one process to another. A file a sample
 `SaveState` for instance, needs a name of its own for each sample, `"state$(c.sample).h5"`: the
 processes write at once.
 
+### Resuming and prolonging
+
 A part stopped, or left by a process that died, is taken over by the next process, which resumes
 it where its checkpoint is. The file `stop` stops all the parts in the directory of the
 simulation, one part in its own; a run finding no other process running removes it. A sample
@@ -413,6 +425,8 @@ writes the same files as 2000 samples in one run. With fewer samples than those 
 changes nothing. A run is prolonged with the minor version of Julia that started it; another
 version of TensorMixedStates goes on when it reads its files, which the log notes, the samples
 then coming from two versions.
+
+### Stopping on a tolerance
 
 A tolerance stops the samples once their averages are precise enough: with
 `tol = "energy" => 1e-3`, or `"energy" => (atol = 1e-3, rtol = 1e-2)`, or a list of them,
