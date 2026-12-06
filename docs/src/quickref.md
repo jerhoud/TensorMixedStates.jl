@@ -2,9 +2,9 @@
 
 The whole library on one page, for a reader who knows quantum mechanics and wants a correct
 computation quickly, a person or an AI. `?name` at the Julia prompt, or `println(@doc name)` in
-a script after `using REPL`, gives the details of any function or type below, that of a site
-type, as `?Qubit`, its states and its operators, and that of an operator, as `?X`, what it is on
-each site type that has it.
+a script after `using REPL`, gives the details of any function or type below; the help of a site
+type, as `?Qubit`, lists its states and its operators, and that of an operator, as `?X`, what it
+is on each site type that has it.
 
 ## Loading
 
@@ -18,8 +18,8 @@ These modules bring short names, as `N` or `H`: a script using them as variables
 it needs, `using .Qubits: Qubit, X, Z`, or writes them qualified after `import .Qubits as Q`, as
 `Q.X(1)`.
 
-Run scripts with `julia --threads=auto script.jl`. The first call of a session compiles, a few
-seconds; the precompiled workload covers the common paths.
+Run scripts with `julia --threads=auto script.jl`. The first call of a session compiles, which
+takes a few seconds; the precompiled workload covers the common paths.
 
 ## Systems and states
 
@@ -113,12 +113,13 @@ Krylov(dim = nothing, maxiter = nothing, tol = nothing)       # nothing: (30, 10
                                                               # (8, 3, 1e-14) for steady_state
 ```
 
-`evolve` takes a time dependent evolver as a vector of terms, `[A, B => g]` for
-``A + g(t) B``, `g` a real function of the time, read from `time` (keyword, default 0). The error is set by `limits`, the time step (`nsteps`, or
-`time_step`, one of which `evolve` and `thermalize` require, as the phases) and the sweeps: a
-result is trusted once it does not move when each is improved, see [Checking the accuracy](@ref).
-On a small system, `matrix(ham, sys)`, the dense matrix of an operator, its Jordan-Wigner strings
-laid, and `Vector(ψ)`, that of a pure state, give the exact result to compare with.
+`evolve` takes a time dependent evolver as a vector of terms, `[A, B => g]` for ``A + g(t) B``,
+`g` a real function of the time, read from `time` (keyword, default 0). The error is set by
+`limits`, the time step (`nsteps`, or `time_step`, one of which `evolve` and `thermalize`
+require, as the phases do) and the sweeps: a result is trusted once it does not move when each
+is improved, see [Checking the accuracy](@ref). On a small system, `matrix(ham, sys)`, the dense
+matrix of an operator with its Jordan-Wigner strings laid, and `Vector(ψ)`, that of a pure
+state, give the exact result to compare with.
 
 ## Measurements
 
@@ -156,38 +157,38 @@ runTMS(SimData(
 Other phases: `ToMixed` (`ConvertState{Mixed}`), `Weaken`, `PartialTrace`, `Gates`,
 `Thermalize`, `SteadyState`, `SaveState`, `LoadState`, `Update`. A phase acts on `:state`, or on
 a named state by `on = :φ`, and `Evolve` and `Gates` on several, `on = [:state, :φ]`; a list
-`:φ => [Z, Purity]` measures the named state, and `Overlap(:φ, X)` gives ``\langle φ \vert X_i \vert state \rangle`` on every
-site, the correlations at two times of `φ = A|ψ⟩` evolved with `|ψ⟩`. A destination is a file
-name (a table), `"name.jsonl"` (JSON Lines), `"name.json"` (a JSON array), `"stdout"`, or
-`Data("name")` (kept in `sim.data`, `row["X(1)"]`, a table: `DataFrame(sim.data["name"])`).
-Running the program again resumes a stopped run from its checkpoint;
-`runTMS(sd; max_time, checkpoint_interval)` or the variables `TMS_MAX_TIME`,
-`TMS_CHECKPOINT_INTERVAL` set them; a file `restart` in the directory, or `cleanTMS(sd)`, starts
-over. `runTMS(sd; output = devnull)` makes no directory, a `SaveState` alone writing its file.
+`:φ => [Z, Purity]` measures the named state, and `Overlap(:φ, X)` gives
+``\langle φ \vert X_i \vert state \rangle`` on every site, the correlations at two times of
+`φ = A|ψ⟩` evolved with `|ψ⟩`. A destination is a file name (a table), `"name.jsonl"` (JSON
+Lines), `"name.json"` (a JSON array), `"stdout"`, or `Data("name")` (kept in `sim.data`,
+`row["X(1)"]`, a table: `DataFrame(sim.data["name"])`). Running the program again resumes a
+stopped run from its checkpoint; `runTMS(sd; max_time, checkpoint_interval)` or the variables
+`TMS_MAX_TIME`, `TMS_CHECKPOINT_INTERVAL` set them; a file `restart` in the directory, or
+`cleanTMS(sd)`, starts over. `runTMS(sd; output = devnull)` makes no directory; only a
+`SaveState` writes its file.
 
 Disorder: `SimData(samples = N, …)` whose last phase, `Realizations() do c … end`, returns the
-phases of a sample, drawing its disorder with `c.rng`; the phases before it run once, the final
-measurements of the `SimData` at the end of each sample. Files and `Data` hold the averages
-(columns `c`, `err(c)`, `std(c)`, `skew(c)`, `N`, `N_eff`), `EachSample("name")` a row for each
-sample (column `sample`); `TMS_SAMPLES=2N julia prog.jl` prolongs a finished run, and the
-program launched K times at once runs the samples on K cores, with the same results unless a
-sample reads
-`sim.data`; `tol = "name" => atol`
-stops them once the errors of `name` are within `atol`.
+phases of a sample, drawing its disorder with `c.rng`; the phases before it run once, and the
+final measurements of the `SimData` are made at the end of each sample. Files and `Data` hold
+the averages (columns `c`, `err(c)`, `std(c)`, `skew(c)`, `N`, `N_eff`), `EachSample("name")` a
+row for each sample (column `sample`); `TMS_SAMPLES=2N julia prog.jl` prolongs a finished run,
+and the program launched K times at once runs the samples on K cores, with the same results
+unless a sample reads `sim.data`; `tol = "name" => atol` stops them once the errors of `name`
+are within `atol`.
 
 Trajectories: `SimData(samples = N, …)` with a `CreateState{Trajectory}` or a
 `ConvertState{Trajectory}` runs one trajectory in each sample, from that phase on, with the same
 averaged files; dissipators and channels draw jumps and Kraus operators with the generator of
-the sample, the averages weighted by the traces of
-the trajectories (column `log_weight`); the value `:jumps` counts the jumps drawn in the trajectory,
-`:jump_list` lists them (time, dissipator, Kraus index; write it with `EachSample("jumps.jsonl")`),
-and `dephasing_dissipator(γ; jumps = :phases)` draws phases, `Z` on a qubit, where the default
-draws projectors. What is not linear in the density matrix, as an entanglement entropy or
-`Variance`, is measured on the normalised ket of each trajectory and averaged, not on the density
-matrix; see [Quantum trajectories](@ref).
+the sample, with averages weighted by the traces of the trajectories (column `log_weight`); the
+value `:jumps` counts the jumps drawn in the trajectory, `:jump_list` lists them (time,
+dissipator, Kraus index; write it with `EachSample("jumps.jsonl")`), and
+`dephasing_dissipator(γ; jumps = :phases)` draws phases, `Z` on a qubit, where the default draws
+projectors. What is not linear in the density matrix, as an entanglement entropy or `Variance`,
+is measured on the normalised ket of each trajectory and averaged, not on the density matrix;
+see [Quantum trajectories](@ref).
 
 ## When something fails
 
 An error on a name or a keyword of version 1.x ends with a line saying what 2.0 writes instead,
-see [Upgrading from 1.x](@ref). The log of a run, in its directory, holds its warnings, which
-the line `runTMS` prints at the end counts.
+see [Upgrading from 1.x](@ref). The log of a run, in its directory, holds its warnings, whose
+number the line `runTMS` prints at the end gives.
