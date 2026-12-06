@@ -14,24 +14,24 @@ graph_base_size
 
 ## MPO
 
-Matrix Product Operators (MPO) are used under the hood by TMS to act on the states, which it
-represents as matrix product states. Every operator is converted to an MPO internally, except in `apply`, which applies gates one
-by one, and in `expect`, `expect1`, `expect2` and `measure`, which contract the state
-directly.
+Matrix product operators (MPOs) are used under the hood by TMS to act on the states, which it
+represents as matrix product states. Every operator is converted to an MPO internally, except in
+`apply`, which applies gates one by one, and in `expect`, `expect1`, `expect2` and `measure`,
+which contract the state directly.
 
 ### How the MPO is built, and what it costs
 
-When it builds an MPO, TMS compacts the operator: its terms of several sites are gathered into blocks of channels in which they share what they have in common, and
-the operators of each site are compared through their matrices on the sites of the system, so
-that `X*Y` and `im * Z` on a qubit, or `N` and `(1 - Z) / 2`, are known to be related. The MPO
-keeps the triangular form: one channel runs along the chain for the terms not yet started,
-another for those already finished, and in between each link has as many channels as the rank
-of the operator across it, once its parts that are the identity on either side are taken out.
-No MPO of this form has fewer.
+When it builds an MPO, TMS compacts the operator: its terms of several sites are gathered into
+blocks of channels in which they share what they have in common, and the operators of each site
+are compared through their matrices on the sites of the system, so that `X*Y` and `im * Z` on a
+qubit, or `N` and `(1 - Z) / 2`, are known to be related. The MPO keeps the triangular form: one
+channel runs along the chain for the terms not yet started, another for those already finished,
+and in between each link has as many channels as the rank of the operator across it, once its
+parts that are the identity on either side are taken out. No MPO of this form has fewer.
 
-For an operator whose terms are short ranged, this is what one channel per term gives already:
+For an operator whose terms are short-range, this is what one channel per term gives already:
 the Ising chain `sum(Z(i)Z(i+1) for i in 1:n-1)` has bond dimension 3 whatever the number of
-sites. For a long ranged one, the difference is large. Measured on
+sites. For a long-range one, the difference is large. Measured on
 `sum(Z(i)Z(j) for i in 1:n-1 for j in i+1:n)`:
 
 | sites | terms | one channel per term | compacted |
@@ -62,7 +62,7 @@ Two things follow from it in practice:
   the Jordan-Wigner strings `F` of fermions: part of a term then goes to terms of fewer sites,
   and the approximations change, while remaining of the same order.
 - `expect` prepares the operator it measures, compacted, at each call, and a `Measure` keeps
-  that preparation for the calls of `measure` that follow: on a long ranged operator measured
+  that preparation for the calls of `measure` that follow: on a long-range operator measured
   many times, a `Measure` built once saves most of the cost, as a `PreMPO` does for the MPO of
   an evolver.
 
