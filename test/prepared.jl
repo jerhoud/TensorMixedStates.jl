@@ -262,6 +262,33 @@ end
     end
 end
 
+@testset "A sum of operators Hermitian as their matrices is Hermitian" begin
+    # P2 + εH has singular values split by ε in its split into operators of one site, whose
+    # factors are known to rounding only over that gap: the terms of its sum minus its adjoint
+    # did not cancel, and expect gave a complex value on bf8a9abc for ε from 1e-10 to 1e-2
+    n = 6
+    sys = System(n, Spin(1))
+    m = matrix(Proj(Sx ⊗ Sx + Sy ⊗ Sy + Sz ⊗ Sz => 1), Spin(1), Spin(1))
+    a = aklt_state(sys; left = "Up", right = "Up")
+    rng = Xoshiro(20261208)
+    for ε in (1e-10, 1e-5, 1e-2)
+        g = randn(rng, 9, 9)
+        q = Operator{2}("Q", m + ε * (g + g') / LA.norm(g + g'))
+        @test expect(a, sum(q(i, i + 1) for i in 1:n-1)) isa Real
+        @test expect(a, q(2, 3)) isa Real
+        @test expect(a, 0.5 * q(2, 3) - 2 * q(4, 5)) isa Real
+        @test expect(a, -im * q(2, 3)) isa Complex
+    end
+    # not Hermitian as a matrix, or on fermions with a string between its sites
+    g = randn(Xoshiro(20261209), ComplexF64, 9, 9)
+    @test expect(a, Operator{2}("G", g)(2, 3)) isa Complex
+    f = random_state(Pure, System(4, Fermion()), 4; rng = Xoshiro(20261210))
+    c = C ⊗ dag(C)
+    hop = Operator{2}("Hop", matrix(c + dag(c), Fermion(), Fermion()))
+    @test expect(f, hop(1, 4)) isa Real
+    @test expect(f, hop(1, 4)) ≈ expect(f, (c + dag(c))(1, 4))
+end
+
 @testset "Fully mixed states of a sector" begin
     strong = TMS.strong
     # the projector on the sector over its dimension, whatever the sites conserve

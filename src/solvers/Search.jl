@@ -239,9 +239,11 @@ whole(pre::PreMPO) = length(pre.parts) == 1 ? only(pre.parts) :
 function check_hermitian(state::State{Pure}, h, pre::PreMPO{Pure}, mpo_limits::Limits)
     sys = pre.system
     given = mpo_limits == Limits() ? pre : h isa PreMPO ? h : PreMPO(state, h)
-    terms = h isa IndexedOp ? developed(sys, gathered(sys, followed_operator(h))) :
-            length(given.parts) == 1 ? only(given.parts).terms : nothing
-    check_hermitian(terms, () -> whole(given))
+    if !(h isa IndexedOp && placed_hermitian(sys, followed_operator(h)))
+        terms = h isa IndexedOp ? developed(sys, gathered(sys, followed_operator(h))) :
+                length(given.parts) == 1 ? only(given.parts).terms : nothing
+        check_hermitian(terms, () -> whole(given))
+    end
     if given !== pre && !nearly_hermitian(whole(pre))
         error("mpo_limits make the MPO of the Hamiltonian not Hermitian: change maxdim or " *
               "cutoff")

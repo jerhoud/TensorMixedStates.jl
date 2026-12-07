@@ -383,6 +383,37 @@ in about the time finding it would take
 worth_keeping(p::PreparedOp) = isnothing(p.op.terms) || length(p.op.terms) > 1
 
 """
+    placed_hermitian(system, a)
+
+whether the operator `a` placed on `system` is Hermitian by its expression: a real multiple of a
+sum, with real coefficients, of operators each placed whole on a few sites and Hermitian as its
+matrix, see `nearly`. Its terms may not show it: the factors of the split of a matrix are known
+to rounding only over the gaps of its singular values, which a small perturbation of a
+degenerate matrix makes small. `false` says only that this test does not decide.
+"""
+function placed_hermitian(system::System, a::IndexedOp{IsOperator})
+    if !isreal(scalarcoef(a))
+        return false
+    end
+    for s in addends(a)
+        x = scalararg(s)
+        if !(isreal(scalarcoef(s)) && x isa AtIndex)
+            return false
+        end
+        sites = [ system[i] for i in x.index ]
+        # a dense matrix of 64 × 64 at most, as `keeps_trace` allows
+        if prod(float ∘ dim, sites) > 64
+            return false
+        end
+        m = matrix(x.op, sites...)
+        if !nearly(m, m')
+            return false
+        end
+    end
+    return true
+end
+
+"""
     prepare_op(system, op)
 
 the operator `op` made ready to be measured on the states of `system`, see `PreparedOp`: compacted
@@ -395,23 +426,28 @@ see `kept_for!`
 """
 function prepare_op(system::System, a::IndexedOp{IsOperator})
     return kept_for!(system, system.prepared, a; worth = worth_keeping) do
+        # the expression first, which decides at little cost where the terms may not, read once
+        # its sites are checked
         try
-            return PreparedOp(compacted_op(system, a), false)
+            c = compacted_op(system, a)
+            return PreparedOp(c, false, placed_hermitian(system, a) || op_hermitian(c))
         catch e
             if !(e isa FluxError)
                 rethrow()
             end
         end
+        known = placed_hermitian(system, a)
         plain = conserving_nothing(system)
         terms = developed(plain, gathered(plain, a))
         if !isnothing(terms)
             zero_part = flux_zero_terms(system, terms)
             if !isnothing(zero_part)
-                hermitian = is_hermitian(plain, terms, sum(term_size, terms; init = 0.0))
+                hermitian = known || is_hermitian(plain, terms, sum(term_size, terms; init = 0.0))
                 return PreparedOp(from_terms(Pure, system, a, zero_part), false, hermitian)
             end
         end
-        return PreparedOp(compacted_op(plain, a), true)
+        c = compacted_op(plain, a)
+        return PreparedOp(c, true, known || op_hermitian(c))
     end::PreparedOp
 end
 
