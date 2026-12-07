@@ -245,13 +245,14 @@ end
 
 @testset "A Hermitian matrix perturbed at the level of rounding stays Hermitian" begin
     # Q + εH, H real symmetric, is exactly Hermitian: its sum minus its adjoint, compacted, left
-    # channels of rounding size on bf8a9abc in 8 of these 12 cases, a complex value and a refusal
+    # channels of rounding size on bf8a9abc in 5 of these 9 cases, a complex value and a refusal;
+    # ε stays a decade below rounding_tol, where the decisions would depend on the draw
     n = 6
     sys = System(n, Spin(1))
     m = matrix(Proj(Sx ⊗ Sx + Sy ⊗ Sy + Sz ⊗ Sz => 1), Spin(1), Spin(1))
     a = aklt_state(sys; left = "Up", right = "Up")
     rng = Xoshiro(20261207)
-    for ε in (1e-16, 1e-15, 1e-14, 1e-13), _ in 1:3
+    for ε in (1e-16, 1e-15, 1e-14), _ in 1:3
         g = randn(rng, size(m)...)
         q = Operator{2}("Q", m + ε * (g + g') / LA.norm(g + g'))
         h = sum(q(i, i + 1) for i in 1:n-1)
