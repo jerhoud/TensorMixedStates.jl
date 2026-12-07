@@ -243,6 +243,24 @@ end
     @test e ≈ 0 atol = 1e-10
 end
 
+@testset "A Hermitian matrix perturbed at the level of rounding stays Hermitian" begin
+    # Q + εH, H real symmetric, is exactly Hermitian: its sum minus its adjoint, compacted, left
+    # channels of rounding size on bf8a9abc in 8 of these 12 cases, a complex value and a refusal
+    n = 6
+    sys = System(n, Spin(1))
+    m = matrix(Proj(Sx ⊗ Sx + Sy ⊗ Sy + Sz ⊗ Sz => 1), Spin(1), Spin(1))
+    a = aklt_state(sys; left = "Up", right = "Up")
+    rng = Xoshiro(20261207)
+    for ε in (1e-16, 1e-15, 1e-14, 1e-13), _ in 1:3
+        g = randn(rng, size(m)...)
+        q = Operator{2}("Q", m + ε * (g + g') / LA.norm(g + g'))
+        h = sum(q(i, i + 1) for i in 1:n-1)
+        @test expect(a, h) isa Real
+        e, _ = ground_state(h, random_state(Pure, sys, 4; rng); algo = Dmrg(nsweeps = 1))
+        @test e isa Real
+    end
+end
+
 @testset "Fully mixed states of a sector" begin
     strong = TMS.strong
     # the projector on the sector over its dimension, whatever the sites conserve

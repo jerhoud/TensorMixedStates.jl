@@ -15,6 +15,37 @@ function add!(d::AbstractDict, k, x)
 end
 
 """
+    Coef{T}
+
+a coefficient of a block of channels, see `ComBlock`, and the scale of its rounding, at least
+its magnitude; under `tol` times that scale, a remainder of rounding, see `negligible`
+"""
+struct Coef{T}
+    value::T
+    scale::Float64
+end
+
+# a value known to rounding, at its own scale
+exact(x::Number) = Coef(x, Float64(abs(x)))
+Base.zero(::Type{Coef{T}}) where T = Coef(zero(T), 0.0)
+Base.zero(::Coef{T}) where T = zero(Coef{T})
+Base.iszero(c::Coef) = iszero(c.value) && iszero(c.scale)
+Base.convert(::Type{Coef{T}}, c::Coef) where T = Coef{T}(T(c.value), c.scale)
+Base.conj(c::Coef) = Coef(conj(c.value), c.scale)
+# the scale of a sum is the sum of those of its terms, that of a product its magnitude times the
+# sum of the ratios of scale to magnitude of its factors less one, the rounding of each value
+# counted once: the threshold matrix of Hubig, McCulloch and Schollwöck (2017), appendix C,
+# carried along, so that a genuine small coefficient keeps a scale of its own size
+Base.:+(a::Coef, b::Coef) = Coef(a.value + b.value, a.scale + b.scale)
+Base.:*(a::Coef, b::Coef) =
+    Coef(a.value * b.value, a.scale * abs(b.value) + abs(a.value) * (b.scale - abs(b.value)))
+# times a number taken as exact
+Base.:*(x::Number, c::Coef) = Coef(x * c.value, abs(x) * c.scale)
+Base.:*(c::Coef, x::Number) = x * c
+
+negligible(c::Coef, tol::Real) = abs(c.value) ≤ tol * c.scale
+
+"""
     interpolative(rows, scales, tol)
 
 the positions of the rows kept among `rows`, in increasing order, and the coefficients `t`
@@ -101,9 +132,10 @@ end
     Combination{T}
 
 an operator of one site as a combination of the matrices of its site in a block of channels,
-see `ComBlock`, numbered from 1, the identity being 0, with coefficients of type `T`
+see `ComBlock`, numbered from 1, the identity being 0, with coefficients of type `T` and the
+scales of their rounding, see `Coef`
 """
-const Combination{T} = Dict{Int, T}
+const Combination{T} = Dict{Int, Coef{T}}
 
 """
     SitePieces{T}
@@ -135,10 +167,10 @@ Base.eltype(::ComBlock{T}) where T = T
     direct_pass(terms, strings, tol)
 
 the first site, the numbers of channels and the pieces of the block of channels of the terms of
-several sites `terms`, see `ComBlock`, each given by its coefficient and its factors in the
-order of their sites, as `(site, atom, g)`, `g` being the strings of the term on the sites
-between the factor before and this one, `strings(k, g)` their atom on site `k`, 0 for the
-identity.
+several sites `terms`, see `ComBlock`, each given by its coefficient, see `Coef`, and its
+factors in the order of their sites, as `(site, atom, g)`, `g` being the strings of the term on
+the sites between the factor before and this one, `strings(k, g)` their atom on site `k`, 0 for
+the identity.
 
 Built from left to right: on each site, the channels on the left continued by an atom, or by
 the strings of their terms where these have no factor, and the terms beginning there, are rows
@@ -149,12 +181,12 @@ relations `on_basis!` finds between them once their identity is taken out, and t
 which `push_identities!` moves out, leave channels dependent on either side, which the sweeps
 of `compacted` reduce.
 """
-function direct_pass(terms::Vector{Tuple{T, Vector{Tuple{Int, Int, Int}}}}, strings,
+function direct_pass(terms::Vector{Tuple{Coef{T}, Vector{Tuple{Int, Int, Int}}}}, strings,
                      tol::Real) where T
     # the suffixes of the terms, nodes (site, atom, strings before, rest) of a tree the terms share
     nodes = Tuple{Int, Int, Int, Int}[]
     node_ids = Dict{Tuple{Int, Int, Int, Int}, Int}()
-    starts = Dict{Int, Vector{Tuple{T, Int, Int}}}()
+    starts = Dict{Int, Vector{Tuple{Coef{T}, Int, Int}}}()
     for (c, fs) in terms
         rest = 0
         for p in length(fs):-1:2
@@ -165,7 +197,7 @@ function direct_pass(terms::Vector{Tuple{T, Vector{Tuple{Int, Int, Int}}}}, stri
             end
         end
         s, a, _ = fs[1]
-        push!(get!(starts, s, Tuple{T, Int, Int}[]), (c, a, rest))
+        push!(get!(starts, s, Tuple{Coef{T}, Int, Int}[]), (c, a, rest))
     end
     first_site = minimum(keys(starts))
     last_site = maximum(first(last(fs)) for (_, fs) in terms)
@@ -173,11 +205,11 @@ function direct_pass(terms::Vector{Tuple{T, Vector{Tuple{Int, Int, Int}}}}, stri
     pieces = [ SitePieces{T}() for _ in 1:n ]
     dims = zeros(Int, n)
     # the channels of the link on the left, over the suffixes `cols`
-    q = Vector{T}[]
+    q = Vector{Coef{T}}[]
     cols = Int[]
     for (j, k) in enumerate(first_site:last_site)
         m = length(q)
-        rows = Dict{Tuple{Int, Int}, Dict{Int, T}}()
+        rows = Dict{Tuple{Int, Int}, Dict{Int, Coef{T}}}()
         for r in 1:m, (x, v) in zip(q[r], cols)
             if iszero(x)
                 continue
@@ -187,39 +219,44 @@ function direct_pass(terms::Vector{Tuple{T, Vector{Tuple{Int, Int, Int}}}}, stri
                 if rest == 0
                     add!(get!(Combination{T}, pieces[j], (r, 0)), a, x)
                 else
-                    add!(get!(Dict{Int, T}, rows, (r, a)), rest, x)
+                    add!(get!(Dict{Int, Coef{T}}, rows, (r, a)), rest, x)
                 end
             else
-                add!(get!(Dict{Int, T}, rows, (r, strings(k, g))), v, x)
+                add!(get!(Dict{Int, Coef{T}}, rows, (r, strings(k, g))), v, x)
             end
         end
-        for (c, a, rest) in get(starts, k, Tuple{T, Int, Int}[])
-            add!(get!(Dict{Int, T}, rows, (0, a)), rest, c)
+        for (c, a, rest) in get(starts, k, Tuple{Coef{T}, Int, Int}[])
+            add!(get!(Dict{Int, Coef{T}}, rows, (0, a)), rest, c)
         end
         # the channels continued first, in order, then the terms beginning here
         rowkeys = sort!(collect(keys(rows)); by = x -> (x[1] == 0 ? m + 1 : x[1], x[2]))
-        newcols, grows = dense_rows([ rows[key] for key in rowkeys ])
-        # a row continuing a channel is measured against all the channel holds, so that a
-        # remainder of rounding is not taken for a channel of its own; the pieces of the site
-        # hold only the closings yet
+        newcols, crows = dense_rows([ rows[key] for key in rowkeys ])
+        grows = [ [ x.value for x in g ] for g in crows ]
+        # a row is measured against the scales of its entries, and a row continuing a channel
+        # against all the channel holds too, so that a remainder of rounding is not taken for a
+        # channel of its own; the pieces of the site hold only the closings yet
         content = zeros(real(T), m)
         for ((r, _), comb) in pieces[j]
-            content[r] += sum(abs2, values(comb))
+            content[r] += sum(x -> abs2(x.value), values(comb))
         end
         for (key, g) in zip(rowkeys, grows)
             if key[1] > 0
                 content[key[1]] += real(dot(g, g))
             end
         end
-        scales = [ key[1] > 0 ? sqrt(content[key[1]]) : norm(g)
-                   for (key, g) in zip(rowkeys, grows) ]
+        scales = [ max(norm([ x.scale for x in g ]), key[1] > 0 ? sqrt(content[key[1]]) : 0.0)
+                   for (key, g) in zip(rowkeys, crows) ]
         kept, t = interpolative(grows, scales, tol)
+        knorms = [ norm(grows[i]) for i in kept ]
         for (i, (r, a)) in enumerate(rowkeys), p in eachindex(kept)
             if !iszero(t[i, p])
-                add!(get!(Combination{T}, pieces[j], (r, p)), a, t[i, p])
+                # a row kept is itself, another known to `tol` times its scale
+                x = i == kept[p] ? exact(t[i, p]) :
+                    Coef(t[i, p], max(scales[i] / knorms[p], abs(t[i, p])))
+                add!(get!(Combination{T}, pieces[j], (r, p)), a, x)
             end
         end
-        q = grows[kept]
+        q = crows[kept]
         cols = newcols
         dims[j] = length(kept)
     end
@@ -236,7 +273,8 @@ write the pieces of the block `b`, and return it, on a basis of each site: the i
 parts of the atoms of the site orthogonal to it, as few as they span. Each atom being the
 identity times its trace over the dimension plus that part, the identity is taken out of every
 piece as far as it goes, which `push_identities!` then moves out of the openings and the
-closings. A coefficient under `tol` times its whole combination is dropped.
+closings. A coefficient under `tol` times its scale is dropped, see `Coef`: the trace and the
+coefficients of the part of an atom are known to rounding relative to the atom.
 """
 function on_basis!(b::ComBlock{T}, tol::Real) where T
     for (j, atoms) in enumerate(b.atoms)
@@ -249,7 +287,7 @@ function on_basis!(b::ComBlock{T}, tol::Real) where T
         anorms = norm.(atoms)
         kept, t = interpolative(vec.(parts), anorms, tol)
         basis = parts[kept]
-        norms = [ sqrt(d); norm.(basis) ]
+        norms = norm.(basis)
         written = SitePieces{T}()
         for (lr, comb) in b.pieces[j]
             out = Combination{T}()
@@ -259,16 +297,17 @@ function on_basis!(b::ComBlock{T}, tol::Real) where T
                     continue
                 end
                 if !iszero(τ[a])
-                    add!(out, 0, x * τ[a])
+                    add!(out, 0, x * Coef(τ[a], anorms[a] / sqrt(d)))
                 end
                 for p in eachindex(kept)
                     if !iszero(t[a, p])
-                        add!(out, p, x * t[a, p])
+                        y = kept[p] == a ? exact(t[a, p]) :
+                            Coef(t[a, p], max(anorms[a] / norms[p], abs(t[a, p])))
+                        add!(out, p, x * y)
                     end
                 end
             end
-            scale = sqrt(sum(abs2(x) * (a == 0 ? d : anorms[a]^2) for (a, x) in comb; init = 0.0))
-            filter!(p -> abs(last(p)) * norms[first(p) + 1] > tol * scale, out)
+            filter!(p -> !negligible(last(p), tol), out)
             if !isempty(out)
                 written[lr] = out
             end
@@ -286,36 +325,35 @@ take the identity out of the openings of the block `b`, from left to right, and 
 terms of one site this leaves, a combination for each site of `b`: `α` times the identity
 opening channel `r` becomes `α` times each piece leaving `r` on the next site, an opening
 there, which may hold the identity in turn, or a term of one site when the piece closes. A
-coefficient summed to under `tol` times the magnitudes it sums is dropped.
+coefficient summed to under `tol` times its scale is dropped, see `Coef`.
 """
 function push_identities!(b::ComBlock{T}, tol::Real) where T
     singles = [ Combination{T}() for _ in b.pieces ]
     for j in 1:length(b.pieces) - 1
         # the identity of each opening, taken out
-        opened = Dict{Int, T}()
+        opened = Dict{Int, Coef{T}}()
         for ((l, r), comb) in b.pieces[j]
             if l == 0 && haskey(comb, 0)
                 opened[r] = pop!(comb, 0)
             end
         end
         filter!(p -> !isempty(last(p)), b.pieces[j])
-        sizes = Dict{Int, Dict{Int, real(T)}}()
+        summed = Set{Int}()
         for ((l, s), comb) in sort!(collect(b.pieces[j + 1]); by = first)
             α = get(opened, l, nothing)
             if isnothing(α)
                 continue
             end
             to = s == 0 ? singles[j + 1] : get!(Combination{T}, b.pieces[j + 1], (0, s))
-            z = get!(() -> Dict{Int, real(T)}(a => abs(x) for (a, x) in to), sizes, s)
+            push!(summed, s)
             for (a, x) in comb
                 add!(to, a, α * x)
-                add!(z, a, abs(α * x))
             end
         end
         # a remainder of rounding where the sum cancels, which would make a channel of its own
-        for (s, z) in sizes
+        for s in summed
             to = s == 0 ? singles[j + 1] : b.pieces[j + 1][(0, s)]
-            filter!(p -> abs(last(p)) > tol * z[first(p)], to)
+            filter!(p -> !negligible(last(p), tol), to)
         end
         filter!(p -> !isempty(last(p)), b.pieces[j + 1])
     end
@@ -327,19 +365,23 @@ end
 
 reduce the block `b`, from left to right, to channels whose left operators are independent,
 and return it, a channel that is a combination of the others being merged into them on the
-next site, where a coefficient summed to under `tol` times the magnitudes it sums is dropped
+next site. Each row is measured against the scales of its coefficients, and a coefficient summed
+to under `tol` times its scale is dropped, see `Coef`, so that a remainder of rounding where a
+sum cancels is not kept as a channel of its own.
 """
 function left_sweep!(b::ComBlock{T}, tol::Real) where T
     for j in 1:length(b.pieces) - 1
         m = b.dims[j]
-        entries = [ Dict{Tuple{Int, Int}, T}() for _ in 1:m ]
+        entries = [ Dict{Tuple{Int, Int}, Coef{T}}() for _ in 1:m ]
         for ((l, r), comb) in b.pieces[j], (a, x) in comb
             if r > 0
                 entries[r][(l, a)] = x
             end
         end
-        _, rows = dense_rows(entries)
-        kept, t = interpolative(rows, norm.(rows), tol)
+        _, crows = dense_rows(entries)
+        rows = [ [ x.value for x in g ] for g in crows ]
+        scales = [ norm([ x.scale for x in g ]) for g in crows ]
+        kept, t = interpolative(rows, scales, tol)
         if length(kept) == m
             continue
         end
@@ -351,7 +393,7 @@ function left_sweep!(b::ComBlock{T}, tol::Real) where T
             end
         end
         next = SitePieces{T}()
-        sizes = Dict{Tuple{Int, Int}, Dict{Int, real(T)}}()
+        summed = Set{Tuple{Int, Int}}()
         for ((l, r), comb) in sort!(collect(b.pieces[j + 1]); by = first)
             if l == 0
                 next[(l, r)] = comb
@@ -359,19 +401,19 @@ function left_sweep!(b::ComBlock{T}, tol::Real) where T
             end
             for p in eachindex(kept)
                 if !iszero(t[l, p])
+                    # a row merged into the others is known to `tol` times its scale
+                    y = kept[p] == l ? exact(t[l, p]) :
+                        Coef(t[l, p], max(scales[l] / norm(rows[kept[p]]), abs(t[l, p])))
                     d = get!(Combination{T}, next, (p, r))
-                    z = get!(Dict{Int, real(T)}, sizes, (p, r))
+                    push!(summed, (p, r))
                     for (a, x) in comb
-                        add!(d, a, t[l, p] * x)
-                        add!(z, a, abs(t[l, p] * x))
+                        add!(d, a, y * x)
                     end
                 end
             end
         end
-        # a remainder of rounding where the sum cancels, which `interpolative`, measuring each row
-        # against itself, would keep as a channel of its own on the next link
-        for (pr, z) in sizes
-            filter!(q -> abs(last(q)) > tol * z[first(q)], next[pr])
+        for pr in summed
+            filter!(q -> !negligible(last(q), tol), next[pr])
         end
         filter!(q -> !isempty(last(q)), next)
         b.pieces[j] = here
@@ -409,13 +451,22 @@ function combination_matrix(b::ComBlock{T}, j::Int, comb::Combination{T}, d::Int
     m = zeros(T, d, d)
     for (a, x) in comb
         if a == 0
-            m += x * I
+            m += x.value * I
         else
-            m += x * b.atoms[j][a]
+            m += x.value * b.atoms[j][a]
         end
     end
     return m
 end
+
+"""
+    combination_scale(comb, norms)
+
+the scale of the rounding of the matrix of the combination `comb`, see `Coef`, in operator norm,
+`norms` those of the atoms it numbers
+"""
+combination_scale(comb::Combination, norms::Vector{Float64}) =
+    sum(x.scale * (a == 0 ? 1.0 : norms[a]) for (a, x) in comb; init = 0.0)
 
 """
     kept_channels(s, t)
@@ -626,10 +677,10 @@ function truncated_block(b::ComBlock{T}, ds::Vector{Int}, limits::Limits) where 
             x = zeros(T, length(atoms))
             for (a, c) in comb
                 if a > 0
-                    x[a] = c
+                    x[a] = c.value
                 end
             end
-            pieces[j][lr] = [ get(comb, 0, zero(T)); r * x ]
+            pieces[j][lr] = [ get(comb, 0, zero(Coef{T})).value; r * x ]
         end
     end
     widths = [ 1 + length(x) for x in bases ]
@@ -642,8 +693,9 @@ function truncated_block(b::ComBlock{T}, ds::Vector{Int}, limits::Limits) where 
     pieces = mirrored(channel_sweep!(mirrored(pieces), rdims, reverse(widths), x -> cut(x, t)))
     dims = reverse(rdims)
     out = [ SitePieces{T}() for _ in 1:n ]
+    # the truncation, an approximation of its own, takes the values as they come
     for j in 1:n, (lr, v) in pieces[j]
-        comb = Combination{T}(i - 1 => x for (i, x) in enumerate(v) if !iszero(x))
+        comb = Combination{T}(i - 1 => exact(x) for (i, x) in enumerate(v) if !iszero(x))
         if !isempty(comb)
             out[j][lr] = comb
         end
@@ -723,7 +775,7 @@ between the atoms are left to the sweeps of `compacted`: a term is developed int
 each combination of the atoms of its factors, which made a product of `Sp` on 20 qubits beside
 `X` and `Y` a million terms.
 """
-function on_atom_bases(terms::Vector{Tuple{T, Vector{Tuple{Int, Int, Int}}}},
+function on_atom_bases(terms::Vector{Tuple{Coef{T}, Vector{Tuple{Int, Int, Int}}}},
                        atoms::Dict{Int, Vector{Matrix{T}}}) where T
     used(k) = sort!(unique(a for (_, fs) in terms for (s, a, _) in fs if s == k))
     for k in sort!(collect(keys(atoms)); by = k -> -length(used(k)))
@@ -732,14 +784,18 @@ function on_atom_bases(terms::Vector{Tuple{T, Vector{Tuple{Int, Int, Int}}}},
             continue
         end
         rows = [ vec(atoms[k][a]) for a in ids ]
-        kept, t = interpolative(rows, norm.(rows), rounding_tol)
+        anorms = norm.(rows)
+        kept, t = interpolative(rows, anorms, rounding_tol)
         if length(kept) == length(ids)
             continue
         end
-        comb = Dict(ids[i] => [ (ids[kept[j]], t[i, j]) for j in eachindex(kept)
+        # an atom kept is itself, another known to rounding relative to itself
+        coef(i, j) = Coef(t[i, j], max(i == kept[j] ? 0.0 : anorms[i] / anorms[kept[j]],
+                                       abs(t[i, j])))
+        comb = Dict(ids[i] => [ (ids[kept[j]], coef(i, j)) for j in eachindex(kept)
                                 if !iszero(t[i, j]) ]
                     for i in eachindex(ids))
-        gathered = Dict{Vector{Tuple{Int, Int, Int}}, T}()
+        gathered = Dict{Vector{Tuple{Int, Int, Int}}, Coef{T}}()
         for (c, fs) in terms
             j = findfirst(f -> first(f) == k, fs)
             if isnothing(j)
@@ -753,7 +809,7 @@ function on_atom_bases(terms::Vector{Tuple{T, Vector{Tuple{Int, Int, Int}}}},
                 add!(gathered, f, c * x)
             end
         end
-        terms = [ (c, fs) for (fs, c) in gathered if !iszero(c) ]
+        terms = [ (c, fs) for (fs, c) in gathered if !negligible(c, rounding_tol) ]
     end
     return terms
 end
@@ -788,7 +844,7 @@ function compacted(::Type{R}, system::System, terms::Vector{Term},
     string_ids = Dict{Tuple{Int, Int}, Int}()
     string_atom(k, g) = g == 0 || next_fermion(system, k) ≠ k ? 0 :
         get!(() -> atom(k, string_matrix(R, matrix(F, system[k]), g)), string_ids, (k, g))
-    multi = Tuple{T, Vector{Tuple{Int, Int, Int}}}[]
+    multi = Tuple{Coef{T}, Vector{Tuple{Int, Int, Int}}}[]
     for t in terms
         fs = string_factors(R, system, t)
         if isempty(fs)
@@ -806,12 +862,13 @@ function compacted(::Type{R}, system::System, terms::Vector{Term},
                 c *= exp2(e)
                 push!(ids, (k, atom(k, m * exp2(-e)), g))
             end
-            push!(multi, (c, ids))
+            push!(multi, (exact(c), ids))
         end
     end
     b = nothing
+    # the rewriting may cancel them all, as in an operator minus its adjoint
+    multi = isempty(multi) ? multi : on_atom_bases(multi, atoms)
     if !isempty(multi)
-        multi = on_atom_bases(multi, atoms)
         start, dims, pieces = direct_pass(multi, string_atom, rounding_tol)
         # the atoms read after the pass, which adds those of the strings
         b = ComBlock{T}(start, dims, pieces,

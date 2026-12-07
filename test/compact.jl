@@ -87,8 +87,9 @@ end
     x, y, z = ComplexF64[0 1 ; 1 0], ComplexF64[0 -im ; im 0], ComplexF64[1 0 ; 0 -1]
     for (ms, n) in (([x, y, z, x + y, y + z], 3), ([x, y, x + y], 3))
         atoms = Dict(1 => ms, 2 => [x])
-        terms = [ (1.0 + 0im, [(1, a, 0), (2, 1, 0)]) for a in eachindex(ms) ]
-        dense(ts) = sum(c * kron(atoms[1][fs[1][2]], atoms[2][fs[2][2]]) for (c, fs) in ts)
+        terms = [ (TMS.exact(1.0 + 0im), [(1, a, 0), (2, 1, 0)]) for a in eachindex(ms) ]
+        dense(ts) = sum(c.value * kron(atoms[1][fs[1][2]], atoms[2][fs[2][2]])
+                        for (c, fs) in ts)
         rewritten = TMS.on_atom_bases(terms, atoms)
         used = unique(fs[1][2] for (_, fs) in rewritten)
         @test dense(rewritten) ≈ dense(terms)

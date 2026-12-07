@@ -118,30 +118,38 @@ end
 """
     site_moves(c, k)
 
-the moves of the operator compacted `c` on site `k`, as their matrices, between the states of
-the links on either side: a channel, 0 the term not yet begun or -1 the term finished, the
-identity going from 0 to 0 and from -1 to -1, the constant a term of one site on the first site
+the moves of the operator compacted `c` on site `k`, as their matrices and the scales of their
+rounding, see `combination_scale`, between the states of the links on either side: a channel, 0
+the term not yet begun or -1 the term finished, the identity going from 0 to 0 and from -1 to
+-1, the constant a term of one site on the first site
 """
 function site_moves(c::CompactedOp{R}, k::Int) where R
     d = block_dim(R, c.system[k])
     T = op_eltype(c)
     id = Matrix{T}(I, d, d)
     moves = Dict{Tuple{Int, Int}, Matrix{T}}((0, 0) => id, (-1, -1) => id)
+    scales = Dict{Tuple{Int, Int}, Float64}((0, 0) => 1.0, (-1, -1) => 1.0)
     if k == 1 && !iszero(c.constant)
         add!(moves, (0, -1), c.constant * id)
+        add!(scales, (0, -1), abs(c.constant))
     end
     if haskey(c.singles, k)
         add!(moves, (0, -1), Matrix{T}(c.singles[k]))
+        add!(scales, (0, -1), opnorm(c.singles[k]))
     end
     b = c.block
     if !isnothing(b) && b.start ≤ k < b.start + length(b.pieces)
         j = k - b.start + 1
+        # in operator norm, which a product of matrices bounds without growing as the Frobenius
+        # norm does on the identity
+        norms = Float64[ opnorm(m) for m in b.atoms[j] ]
         for ((l, r), comb) in b.pieces[j]
-            add!(moves, (l == 0 ? 0 : l, r == 0 ? -1 : r),
-                 Matrix{T}(combination_matrix(b, j, comb, d)))
+            lr = (l == 0 ? 0 : l, r == 0 ? -1 : r)
+            add!(moves, lr, Matrix{T}(combination_matrix(b, j, comb, d)))
+            add!(scales, lr, combination_scale(comb, norms))
         end
     end
-    return moves
+    return Dict(lr => (m, scales[lr]) for (lr, m) in moves)
 end
 
 """
@@ -165,11 +173,12 @@ end
     from_moves(R, system, T, dims, moves, limits)
 
 the terms of one site and the block of channels of the operator compacted on `system` whose
-pieces on each site `k` are `moves(k)`, as `(l, r, m, x)`: `x` times the matrix `m` from channel
-`l` of the link on the left to channel `r` of the link on the right, `dims` their numbers, 0 for
-an opening or a closing, a term of one site when both are; the matrices of each site numbered as
-its atoms, each divided by the power of two of its norm, which goes into its coefficient, the
-block reduced, see `reduced_block`, and truncated by `limits`
+pieces on each site `k` are `moves(k)`, as `(l, r, m, x, s)`: `x` times the matrix `m`, of
+scale of rounding `s`, see `Coef`, from channel `l` of the link on the left to channel `r` of
+the link on the right, `dims` their numbers, 0 for an opening or a closing, a term of one site
+when both are; the matrices of each site numbered as its atoms, each divided by the power of
+two of its norm, which goes into its coefficient, the block reduced, see `reduced_block`, and
+truncated by `limits`
 """
 function from_moves(::Type{R}, sys::System, ::Type{T}, dims::Vector{Int}, moves,
                     limits::Limits) where {R, T}
@@ -179,7 +188,7 @@ function from_moves(::Type{R}, sys::System, ::Type{T}, dims::Vector{Int}, moves,
     atoms = [ Matrix{T}[] for _ in 1:n ]
     for k in 1:n
         ids = Dict{Matrix{T}, Int}()
-        for (l, r, m, x) in moves(k)
+        for (l, r, m, x, s) in moves(k)
             if l == 0 && r == 0
                 add!(singles, k, x * m)
                 continue
@@ -192,7 +201,8 @@ function from_moves(::Type{R}, sys::System, ::Type{T}, dims::Vector{Int}, moves,
                 push!(atoms[k], m)
                 return length(atoms[k])
             end
-            add!(get!(Combination{T}, pieces[k], (l, r)), a, T(x) * exp2(e))
+            add!(get!(Combination{T}, pieces[k], (l, r)), a,
+                 Coef(T(x) * exp2(e), iszero(m) ? 0.0 : s / opnorm(m)))
         end
     end
     block = n == 1 ? nothing :
@@ -225,8 +235,10 @@ function product(a::CompactedOp{R}, b::CompactedOp{R}, limits::Limits = Limits()
         return Dict(p => i for (i, p) in enumerate(pairs))
     end
     function moves(k)
-        out = Tuple{Int, Int, Matrix{T}, T}[]
-        for ((a1, b1), m1) in site_moves(a, k), ((a2, b2), m2) in site_moves(b, k)
+        out = Tuple{Int, Int, Matrix{T}, T, Float64}[]
+        ma = [ (lr, m, s, opnorm(m)) for (lr, (m, s)) in site_moves(a, k) ]
+        mb = [ (lr, m, s, opnorm(m)) for (lr, (m, s)) in site_moves(b, k) ]
+        for ((a1, b1), m1, s1, n1) in ma, ((a2, b2), m2, s2, n2) in mb
             from, to = (a1, a2), (b1, b2)
             # nothing comes from the left of the first site, nothing open goes past the last
             if (from == to && from in ends) || (k == 1 && from ≠ (0, 0)) ||
@@ -234,10 +246,13 @@ function product(a::CompactedOp{R}, b::CompactedOp{R}, limits::Limits = Limits()
                 continue
             end
             m = m1 * m2
-            # a product vanishing but for rounding, which would be an atom of its own
-            if norm(m) > rounding_tol * norm(m1) * norm(m2)
+            # the rounding of each factor counted once, see `Coef`
+            s = s1 * n2 + n1 * (s2 - n2)
+            # a product vanishing but for rounding, which would be an atom of its own, measured
+            # in Frobenius norm, cheaper and above the operator norm
+            if norm(m) > rounding_tol * s
                 push!(out, (from == (0, 0) ? 0 : channels[k-1][from],
-                            to == (-1, -1) ? 0 : channels[k][to], m, one(T)))
+                            to == (-1, -1) ? 0 : channels[k][to], m, one(T), s))
             end
         end
         return out
@@ -274,8 +289,8 @@ function combined(sys::System, parts::Vector{<:Tuple{CompactedOp{R}, Number}},
     offsets = [ cumsum([ 0; [ channel_count(c, k) for (c, _) in kept ] ]) for k in 1:n-1 ]
     # the moves of each operator but the identity, its coefficient on its openings
     moves(k) = [ (from == 0 ? 0 : offsets[k-1][i] + from, to == -1 ? 0 : offsets[k][i] + to, m,
-                  from == 0 ? T(x) : one(T))
-                 for (i, (c, x)) in enumerate(kept) for ((from, to), m) in site_moves(c, k)
+                  from == 0 ? T(x) : one(T), from == 0 ? abs(x) * s : s)
+                 for (i, (c, x)) in enumerate(kept) for ((from, to), (m, s)) in site_moves(c, k)
                  if !(from == to && from in (0, -1)) ]
     singles, block = from_moves(R, sys, T, last.(offsets), moves, limits)
     return CompactedOp{R}(sys, zero(T), singles, block, sum(abs(x) * c.norm for (c, x) in kept),

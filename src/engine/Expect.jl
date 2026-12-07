@@ -285,7 +285,7 @@ measured there; on a pure state the identity only renames the index of the site
 function times_piece(state::State, t::ITensor, b::ComBlock, j::Int, comb::Combination)
     k = b.start + j - 1
     if state isa State{<:Ket} && collect(keys(comb)) == [0]
-        return comb[0] * prime(t, siteind(Pure, state.system, k))
+        return comb[0].value * prime(t, siteind(Pure, state.system, k))
     end
     return t * obs_tensor(state, combination_matrix(b, j, comb, dim(state.system[k])), k)
 end
@@ -342,7 +342,7 @@ end
     hermitian_blocks(c)
 
 whether the operator compacted `c`, see `compacted_op`, is Hermitian: zero, or of no flux, an
-adjoint changing the charges the other way, and minus its adjoint vanishing, see `vanishes`
+adjoint changing the charges the other way, and minus its adjoint zero, see `zero_operator`
 """
 hermitian_blocks(c::CompactedOp) =
     isnothing(c.flux) || (c.flux == QN() && zero_operator(combined(c.system, [(c, 1), (c', -1)])))
