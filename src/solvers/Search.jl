@@ -175,10 +175,45 @@ function check_orthogonal(state::AbstractState, args::NamedTuple, weight::Union{
     end
 end
 
+# the logarithm of the Frobenius norm of the operator compacted `c`, by QR decompositions of its
+# MPO from the left, each factor passed on normalized and its norm counted in the logarithm:
+# accurate to rounding where the inner product of an MPO with itself loses half the digits of a
+# small operator made of large parts, and free of the overflow of the norm of the identity on
+# many sites
+function log_frobenius(c::CompactedOp)
+    m = make_mpo(PreMPO(c.system, [c]))
+    total = 0.0
+    for k in 1:length(m) - 1
+        q, r = qr(m[k], uniqueinds(m[k], m[k + 1]))
+        s = norm(r)
+        if iszero(s)
+            return -Inf
+        end
+        total += log(s)
+        m[k + 1] = (r / s) * m[k + 1]
+    end
+    return log(norm(m[end])) + total
+end
+
+# whether the operator compacted `c` is Hermitian up to 1e-8 of its size: minus its adjoint zero
+# but for rounding, see `zero_operator`, or of a Frobenius norm under 1e-8 of its own
+function nearly_hermitian(c::CompactedOp{Pure})
+    if isnothing(c.flux)
+        return true
+    elseif c.flux ≠ QN()
+        return false
+    end
+    d = combined(c.system, [(c, 1), (c', -1)])
+    if zero_operator(d)
+        return true
+    end
+    return log_frobenius(d) - log_frobenius(c) ≤ log(1e-8)
+end
+
 """
 refuse the Hamiltonian of `ground_state` of `terms` when its difference with its adjoint exceeds
-1e-8 of their size, far from rounding and from real anti-Hermitian parts, unless it vanishes as
-an operator, see `hermitian_blocks` of `compacted()`, the only test for `terms = nothing`
+1e-8 of their size, far from rounding and from real anti-Hermitian parts, unless that of
+`compacted()` is as small, see `nearly_hermitian`, the only test for `terms = nothing`
 """
 function check_hermitian(terms::Union{Nothing, Vector{Term}}, compacted)
     if !isnothing(terms)
@@ -187,7 +222,7 @@ function check_hermitian(terms::Union{Nothing, Vector{Term}}, compacted)
             return nothing
         end
     end
-    if !hermitian_blocks(compacted())
+    if !nearly_hermitian(compacted())
         error("ground_state needs a Hermitian Hamiltonian, which this one is not; the steady " *
               "state of a Lindbladian is given by steady_state")
     end
@@ -207,7 +242,7 @@ function check_hermitian(state::State{Pure}, h, pre::PreMPO{Pure}, mpo_limits::L
     terms = h isa IndexedOp ? developed(sys, gathered(sys, followed_operator(h))) :
             length(given.parts) == 1 ? only(given.parts).terms : nothing
     check_hermitian(terms, () -> whole(given))
-    if given !== pre && !hermitian_blocks(whole(pre))
+    if given !== pre && !nearly_hermitian(whole(pre))
         error("mpo_limits make the MPO of the Hamiltonian not Hermitian: change maxdim or " *
               "cutoff")
     end

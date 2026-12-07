@@ -475,6 +475,21 @@ end
     # an asymmetry of the size of noise in data, far below the 1e-8 of the refusal
     noisy = Sp(1) * Sm(2) + (1 + 1e-12) * Sm(1) * Sp(2) + 0.5 * Z(1)
     @test ground_state(noisy, sq; algo).energy ≈ ground_state(noisy, ExactState(sq)).energy atol = 1e-8
+    # the same asymmetry in a matrix, or between the parts of a PreMPO, which do not cancel term
+    # by term, accepted as well by the Frobenius norms of their MPOs, refused at 1e-7
+    m = matrix(Sp ⊗ Sm + Sm ⊗ Sp + 0.5 * Z ⊗ Id, Qubit(), Qubit())
+    g = randn(Xoshiro(45), ComplexF64, 4, 4)
+    anti = (g - g') / LA.norm(g - g')
+    q2 = State{Pure}(System(2, Qubit()), ["Up", "Dn"])
+    @test ground_state(Operator{2}("H", m + 1e-12 * anti)(1, 2), q2; algo).state isa State{Pure}
+    @test_throws nh ground_state(Operator{2}("H", m + 1e-7 * anti)(1, 2), q2; algo)
+    A2 = Sp(1) * Sm(2)
+    @test ground_state(PreMPO(sq, [A2, (1 + 1e-12) * dag(A2)]), sq; algo).state isa State{Pure}
+    @test_throws nh ground_state(PreMPO(sq, [A2, (1 + 1e-7) * dag(A2)]), sq; algo)
+    # the logarithm of the Frobenius norm, on 3000 qubits where the norm itself overflows
+    big = State{Pure}(System(3000, Qubit()), "Up")
+    @test TMS.log_frobenius(TMS.whole(PreMPO(big, sum(Z(i) for i in 1:3000)))) ≈
+          0.5 * log(3000) + 1500 * log(2)
     # from a random state, |↑↑⟩ being an eigenstate of A + A† that Lanczos does not leave
     r2 = random_state(Pure, System(2, Qubit()), 2; rng = Xoshiro(41))
     @test ground_state(PreMPO(r2, [A, dag(A)]), r2; algo).energy ≈ -1 atol = 1e-8

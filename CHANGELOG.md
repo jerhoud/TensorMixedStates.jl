@@ -12,7 +12,7 @@ the reference article.
 
 ### Fixed
 
-- `ground_state` and the phase `GroundState` refuse a Hamiltonian that is not Hermitian, as `-im * h`, whose search gave a wrong energy, different on a `State` and on an `ExactState`, and an MPO that `mpo_limits` truncate into one that is not Hermitian.
+- `ground_state` and the phase `GroundState` refuse a Hamiltonian that is not Hermitian, as `-im * h`, whose search gave a wrong energy, different on a `State` and on an `ExactState`, and an MPO that `mpo_limits` truncate into one that is not Hermitian; an asymmetry under 1e-8 of the Hamiltonian, as noise in data, is accepted whether it is written as terms, as a matrix or as a PreMPO.
 - `expect`, `measure` and the files give a real value for a Hermitian operator whose terms are not Hermitian one by one, as a sum of projectors given by their matrix, where they gave a complex number.
 - Terms far smaller than the others, as `1e-15 * X(1) * Z(4)` or `1e-15 * Z(5)` beside terms of size 1, are no longer dropped from the MPO.
 - Trajectories draw channels of gates on many sites, as a gate on all the sites, without forming their dense matrix, whose size grew as 4ⁿ: 555 MiB on 12 qubits.
