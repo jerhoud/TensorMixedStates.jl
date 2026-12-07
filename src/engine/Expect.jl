@@ -325,8 +325,9 @@ end
     is_hermitian(system, terms, scale)
 
 whether the operator of the `terms` on `system` is Hermitian: their difference with their
-adjoints, see `dag(::Term)`, compacts to nothing once its terms of rounding size next to
-`scale`, see `term_size`, are dropped
+adjoints, see `dag(::Term)`, once its terms of rounding size next to `scale`, see `term_size`,
+are dropped, compacts to zero, see `zero_operator`, as a sum Hermitian only as a whole does, as
+projectors given by their matrix, the identity spread over several sites
 """
 function is_hermitian(system::System, terms::Vector{Term}, scale::Real)
     diff = reduced([ terms ; scaled(-1, map(dag, terms)) ])
@@ -334,8 +335,8 @@ function is_hermitian(system::System, terms::Vector{Term}, scale::Real)
     if isempty(kept)
         return true
     end
-    constant, singles, b = compacted(Pure, system, kept)
-    return abs(constant) ≤ rounding_tol * scale && isempty(singles) && isnothing(b)
+    c = CompactedOp{Pure}(system, compacted(Pure, system, kept)..., scale, 0.0, QN(), nothing)
+    return zero_operator(c)
 end
 
 """
@@ -350,12 +351,11 @@ hermitian_blocks(c::CompactedOp) =
 """
     op_hermitian(c)
 
-whether the operator compacted `c` is Hermitian: by its terms when they show it, see
-`is_hermitian`, else by its blocks, see `hermitian_blocks`, which see a sum Hermitian only as a
-whole, as projectors given by their matrix, whose terms compacted alone keep channels
+whether the operator compacted `c` is Hermitian: by its terms, see `is_hermitian`, or by its
+blocks when it has no terms, see `hermitian_blocks`
 """
 op_hermitian(c::CompactedOp) =
-    (!isnothing(c.terms) && is_hermitian(c.system, c.terms, c.norm)) || hermitian_blocks(c)
+    isnothing(c.terms) ? hermitian_blocks(c) : is_hermitian(c.system, c.terms, c.norm)
 
 """
     PreparedOp(op, plain)
@@ -407,8 +407,7 @@ function prepare_op(system::System, a::IndexedOp{IsOperator})
         if !isnothing(terms)
             zero_part = flux_zero_terms(system, terms)
             if !isnothing(zero_part)
-                hermitian = is_hermitian(plain, terms, sum(term_size, terms; init = 0.0)) ||
-                            hermitian_blocks(compacted_op(plain, a))
+                hermitian = is_hermitian(plain, terms, sum(term_size, terms; init = 0.0))
                 return PreparedOp(from_terms(Pure, system, a, zero_part), false, hermitian)
             end
         end
