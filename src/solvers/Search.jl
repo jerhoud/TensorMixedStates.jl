@@ -194,14 +194,24 @@ function check_hermitian(terms::Union{Nothing, Vector{Term}}, compacted)
     return nothing
 end
 
-# the Hamiltonian `h` of a search refused when it is not Hermitian, see `check_hermitian`: from
-# the terms of the operator given, before `mpo_limits` truncates it, or from its PreMPO `pre`
-function check_hermitian(pre::PreMPO{Pure}, h)
+# the parts of the PreMPO `pre` summed, compacted
+whole(pre::PreMPO) = length(pre.parts) == 1 ? only(pre.parts) :
+                     combined(pre.system, [ (c, 1) for c in pre.parts ])
+
+# the Hamiltonian `h` of a search on `state` refused when it is not Hermitian, see
+# `check_hermitian`: from the terms of the operator given, or from its PreMPO, before
+# `mpo_limits` truncates it; then its PreMPO `pre`, refused when the truncation broke it
+function check_hermitian(state::State{Pure}, h, pre::PreMPO{Pure}, mpo_limits::Limits)
     sys = pre.system
+    given = mpo_limits == Limits() ? pre : h isa PreMPO ? h : PreMPO(state, h)
     terms = h isa IndexedOp ? developed(sys, gathered(sys, followed_operator(h))) :
-            length(pre.parts) == 1 ? only(pre.parts).terms : nothing
-    check_hermitian(terms, () -> length(pre.parts) == 1 ? only(pre.parts) :
-                                 combined(sys, [ (c, 1) for c in pre.parts ]))
+            length(given.parts) == 1 ? only(given.parts).terms : nothing
+    check_hermitian(terms, () -> whole(given))
+    if given !== pre && !hermitian_blocks(whole(pre))
+        error("mpo_limits make the MPO of the Hamiltonian not Hermitian: change maxdim or " *
+              "cutoff")
+    end
+    return nothing
 end
 
 """
@@ -236,7 +246,7 @@ function ground_state(hamiltonian, state::State{Pure};
                       weight::Union{Nothing, Real} = nothing)
     algo = search_algo(algo, "ground_state")
     pre = prepared_operator(state, hamiltonian, mpo_limits)
-    check_hermitian(pre, hamiltonian)
+    check_hermitian(state, hamiltonian, pre, mpo_limits)
     args = orthogonal_args(state, pre, orthogonal_to, weight)
     mpo = cached_mpos(() -> make_mpo(pre), pre, :mpo, nothing)
     e, st = search(algo, mpo, state, limits; args...)

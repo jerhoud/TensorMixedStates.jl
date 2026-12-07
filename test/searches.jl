@@ -485,6 +485,19 @@ end
                cis(-0.2 * (j - i)) / (j - i)^1.5 * Sm(i) * Sp(j) for i in 1:6 for j in i+1:6)
     six = random_state(Pure, System(6, Qubit()), 4; rng = Xoshiro(42))
     @test ground_state(long, six; algo, mpo_limits = Limits(maxdim = 2)).state isa State{Pure}
+    # the Hamiltonian is tested before mpo_limits truncate it, its MPO after: the AKLT sum of
+    # projectors given by their matrix, Hermitian, truncated to maxdim 3 into an MPO that is not,
+    # refused as such, where the whole Hamiltonian was refused; to maxdim 4, accepted
+    p2 = named(Proj(Sx ⊗ Sx + Sy ⊗ Sy + Sz ⊗ Sz => 1), "P2")
+    aklt = sum(p2(i, i + 1) for i in 1:5)
+    s1 = random_state(Pure, System(6, Spin(1)), 4; rng = Xoshiro(44))
+    @test_throws "mpo_limits make the MPO of the Hamiltonian not Hermitian" ground_state(
+        aklt, s1; algo, mpo_limits = Limits(maxdim = 3))
+    @test_throws "mpo_limits make" runTMS(SimData(phases = [
+        CreateState{Pure}(6, Spin(1), "Up"),
+        GroundState(; hamiltonian = aklt, algo, mpo_limits = Limits(maxdim = 3))]); output = devnull)
+    @test ground_state(aklt, s1; algo, mpo_limits = Limits(maxdim = 4)).state isa State{Pure}
+    @test_throws nh ground_state(-im * aklt, s1; algo, mpo_limits = Limits(maxdim = 4))
     # the options of ITensorMPS are not passed on, `outputlevel` included
     @test_throws MethodError ground_state(X(1) * X(2), st; algo, outputlevel = 1)
     @test_throws MethodError steady_state(Dissipator(Sm)(1), ρ; algo, outputlevel = 1)
