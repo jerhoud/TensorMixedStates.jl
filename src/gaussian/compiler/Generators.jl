@@ -101,7 +101,8 @@ function pauli_groups(qubits, terms::Vector{Term})
         end
         for (key, bs, c) in partial
             blocks = sort!(vcat(others, bs); by = b -> b.site)
-            push!(get!(groups, key, Term[]), Term(t.coef * c, blocks, t.kets, t.bras))
+            push!(get!(groups, key, Term[]),
+                  Term(t.coef * c, blocks, t.kets, t.bras, abs(c) * t.scale))
         end
     end
     groups

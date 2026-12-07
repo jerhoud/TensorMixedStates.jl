@@ -229,15 +229,12 @@ end
     sys = System([Fermion(), Qubit()])
     @test_throws ArgumentError TensorMixedStates.majorana_poly(sys, Z(2); axes = Dict(1 => :X))
     @test_throws ArgumentError TensorMixedStates.majorana_poly(sys, Z(2); axes = Dict(3 => :X))
-    # a residue of cancelling terms is kept, and shown in the message
+    # a residue of cancelling terms, of the size of rounding next to the terms it sums, is
+    # dropped: the generator is that of the operator without them
     sys = System([Fermion() for _ in 1:3])
-    m = try
-        TensorMixedStates.gaussian_generator(sys, 0.1 * N(1) * N(2) + 0.2 * N(1) * N(2) - 0.3 * N(1) * N(2) + N(3))
-        ""
-    catch e
-        e.msg
-    end
-    @test occursin("degree 4", m) && occursin("e-17", m)
+    @test TensorMixedStates.gaussian_generator(sys, 0.1 * N(1) * N(2) + 0.2 * N(1) * N(2) -
+                                                    0.3 * N(1) * N(2) + N(3)) ==
+          TensorMixedStates.gaussian_generator(sys, N(3))
     # hash and quadratic_form
     p = MajoranaPoly([1, 2] => 1.0, Int[] => 2.0)
     @test hash(p) == hash(MajoranaPoly(Int[] => 2.0, [1, 2] => 1.0))

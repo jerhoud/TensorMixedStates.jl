@@ -232,20 +232,9 @@ function direct_pass(terms::Vector{Tuple{Coef{T}, Vector{Tuple{Int, Int, Int}}}}
         rowkeys = sort!(collect(keys(rows)); by = x -> (x[1] == 0 ? m + 1 : x[1], x[2]))
         newcols, crows = dense_rows([ rows[key] for key in rowkeys ])
         grows = [ [ x.value for x in g ] for g in crows ]
-        # a row is measured against the scales of its entries, and a row continuing a channel
-        # against all the channel holds too, so that a remainder of rounding is not taken for a
-        # channel of its own; the pieces of the site hold only the closings yet
-        content = zeros(real(T), m)
-        for ((r, _), comb) in pieces[j]
-            content[r] += sum(x -> abs2(x.value), values(comb))
-        end
-        for (key, g) in zip(rowkeys, grows)
-            if key[1] > 0
-                content[key[1]] += real(dot(g, g))
-            end
-        end
-        scales = [ max(norm([ x.scale for x in g ]), key[1] > 0 ? sqrt(content[key[1]]) : 0.0)
-                   for (key, g) in zip(rowkeys, crows) ]
+        # each row measured against the scales of its entries, so that a remainder of rounding
+        # is not taken for a channel of its own, and a genuine small term is
+        scales = [ norm([ x.scale for x in g ]) for g in crows ]
         kept, t = interpolative(grows, scales, tol)
         knorms = [ norm(grows[i]) for i in kept ]
         for (i, (r, a)) in enumerate(rowkeys), p in eachindex(kept)
@@ -704,17 +693,19 @@ function truncated_block(b::ComBlock{T}, ds::Vector{Int}, limits::Limits) where 
 end
 
 """
-    reduced_block(R, system, b, singles, limits = Limits())
+    reduced_block(R, system, b, singles, limits = Limits(); scales = nothing)
 
 the block of channels `b`, built with its atoms taken as independent, written on a basis of each
 site, see `on_basis!`, the identity moved out of its openings and its closings, see
-`push_identities!`, into the terms of one site `singles`, a matrix for each site, and reduced by
-the sweeps, `left_sweep!` from the left then on its mirror from the right, to as few channels on
-each link as the rank of the coupling across it; truncated by `limits` when they are given, see
+`push_identities!`, into the terms of one site `singles`, a matrix for each site, the scales of
+their rounding added to `scales` when given, see `combination_scale`, and reduced by the sweeps,
+`left_sweep!` from the left then on its mirror from the right, to as few channels on each link
+as the rank of the coupling across it; truncated by `limits` when they are given, see
 `truncated_block`
 """
 function reduced_block(::Type{R}, system::System, b::ComBlock{T},
-                       singles::Dict{Int, Matrix{T}}, limits::Limits = Limits()) where {R, T}
+                       singles::Dict{Int, Matrix{T}}, limits::Limits = Limits();
+                       scales::Union{Nothing, Dict{Int, Float64}} = nothing) where {R, T}
     b = on_basis!(b, rounding_tol)
     opened = push_identities!(b, rounding_tol)
     b = mirror(b)
@@ -725,6 +716,10 @@ function reduced_block(::Type{R}, system::System, b::ComBlock{T},
         if !isempty(comb)
             k = b.start + j - 1
             add!(singles, k, combination_matrix(b, j, comb, block_dim(R, system[k])))
+            if !isnothing(scales)
+                norms = Float64[ opnorm(m) for m in b.atoms[j] ]
+                add!(scales, k, combination_scale(comb, norms))
+            end
         end
     end
     if limits ≠ Limits()
@@ -824,15 +819,16 @@ their factors, see `string_factors`, and carried by the channels between them. T
 by `direct_pass` once the atoms each site uses are made independent, see `on_atom_bases`, is
 reduced to as few channels on each link as the rank of the coupling across it, see
 `reduced_block`, and truncated by `limits`. A term of one site that rounding left in
-place of zero is dropped, the terms measured by `normalized_size`.
+place of zero, under `rounding_tol` times the scale of what it sums, see `Term`, is dropped.
 """
 function compacted(::Type{R}, system::System, terms::Vector{Term},
                    limits::Limits = Limits()) where R
-    scale = maximum(normalized_size, terms; init = 0.0)
     T = promote_type(Float64, (typeof(t.coef) for t in terms)...,
                      (eltype(b.m) for t in terms for b in t.blocks)...)
     constant = zero(T)
     singles = Dict{Int, Matrix{T}}()
+    # the scales of the rounding of the terms of one site, in operator norm
+    scales = Dict{Int, Float64}()
     atoms = Dict{Int, Vector{Matrix{T}}}()
     atom_ids = Dict{Tuple{Int, Matrix}, Int}()
     # the number of the atom of the matrix `m` on site `k`, from 1
@@ -852,17 +848,18 @@ function compacted(::Type{R}, system::System, terms::Vector{Term},
         elseif length(fs) == 1
             k, m, _ = only(fs)
             add!(singles, k, T.(t.coef * m))
+            add!(scales, k, t.scale * opnorm(m))
         else
             # the pass weighs a term by its coefficient: each factor is divided by the power of
             # two of its norm, which goes into the coefficient exactly
-            c = T(t.coef)
+            c = Coef(T(t.coef), t.scale)
             ids = Tuple{Int, Int, Int}[]
             for (k, m, g) in fs
                 e = iszero(m) ? 0 : exponent(norm(m))
-                c *= exp2(e)
+                c = exp2(e) * c
                 push!(ids, (k, atom(k, m * exp2(-e)), g))
             end
-            push!(multi, (exact(c), ids))
+            push!(multi, (c, ids))
         end
     end
     b = nothing
@@ -873,7 +870,7 @@ function compacted(::Type{R}, system::System, terms::Vector{Term},
         # the atoms read after the pass, which adds those of the strings
         b = ComBlock{T}(start, dims, pieces,
                         [ get(atoms, k, Matrix{T}[]) for k in start:start + length(pieces) - 1 ])
-        b = reduced_block(R, system, b, singles, limits)
+        b = reduced_block(R, system, b, singles, limits; scales)
     end
-    return constant, filter(p -> normalized_norm(last(p)) > rounding_tol * scale, singles), b
+    return constant, filter(p -> opnorm(last(p)) > rounding_tol * scales[first(p)], singles), b
 end

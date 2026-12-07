@@ -61,13 +61,25 @@ bras, ``\\rho \\mapsto \\rho F``.
 `kets` and `bras` are the strings, as the sorted sites where their parity changes: `F` on the
 sites from the first to the second excluded, from the third to the fourth, and so on. Each of
 these sites is site 1 or a site where the term has a block, which `string_factors` relies on.
+
+`scale` is the scale of the rounding of `coef`, see `Coef`: `|coef|` for a term written by the
+user, the norm of the matrix in units of the part for a part of a matrix of one grade or one
+charge, so that `reduced` drops what a sum leaves of such terms where they cancel.
 """
 struct Term
     coef::Number
     blocks::Vector{Block}
     kets::Vector{Int}
     bras::Vector{Int}
+    scale::Float64
 end
+
+Term(coef::Number, blocks::Vector{Block}, kets::Vector{Int}, bras::Vector{Int}) =
+    Term(coef, blocks, kets, bras, Float64(abs(coef)))
+
+# the scale of the rounding of the product of the coefficients `a` and `b` of scales `sa` and
+# `sb`, see `Coef`
+product_scale(a::Number, sa::Real, b::Number, sb::Real) = sa * abs(b) + abs(a) * (sb - abs(b))
 
 """
     on_string(s, k)
@@ -145,21 +157,26 @@ the product of two terms, site by site, `nothing` when it vanishes on a site. Th
 """
 function (a::Term * b::Term)
     blocks = Block[]
+    coef = a.coef * b.coef
+    scale = product_scale(a.coef, a.scale, b.coef, b.scale)
     for (x, y) in paired_blocks(a.blocks, b.blocks)
         if isnothing(x) || isnothing(y)
             push!(blocks, something(x, y))
             continue
         end
         m = x.m * y.m
+        nx, ny, nm = norm(x.m), norm(y.m), norm(m)
         # a product of factors that vanishes, as Sp * Sp on a spin 1/2
-        if norm(m) ≤ rounding_tol * norm(x.m) * norm(y.m)
+        if nm ≤ rounding_tol * nx * ny
             return nothing
         end
+        # a product of blocks smaller than theirs, known to rounding relative to them
+        scale += abs(coef) * (nx * ny / nm - 1)
         push!(blocks, Block(x.site, m, x.parity ⊻ y.parity))
     end
     sign = crossing_sign(a.kets, a.bras, b.blocks)
-    return Term(sign * a.coef * b.coef, blocks, xor_strings(a.kets, b.kets),
-                xor_strings(a.bras, b.bras))
+    return Term(sign * coef, blocks, xor_strings(a.kets, b.kets), xor_strings(a.bras, b.bras),
+                scale)
 end
 
 """
@@ -230,12 +247,13 @@ end
 the terms with each block equal to a multiple of the identity taken out, every other block
 written as a factor, which goes into the coefficient, times the representative of the blocks
 proportional to it up to rounding, see `representatives`, a term that vanishes on a site
-dropped, and the terms of the same blocks gathered, a real coefficient kept real
+dropped, and the terms of the same blocks gathered, a real coefficient kept real. A sum left
+under `rounding_tol` times its scale, see `Term`, is a remainder of rounding, and dropped.
 """
 function reduced(terms::Vector{Term})
-    normed = Tuple{Number, Vector{Block}, Term}[]
+    normed = Tuple{Number, Float64, Vector{Block}, Term}[]
     for t in terms
-        coef = t.coef
+        coef, scale = t.coef, t.scale
         blocks = Block[]
         for x in t.blocks
             m = x.m
@@ -245,36 +263,38 @@ function reduced(terms::Vector{Term})
                 break
             elseif nearly(m, Matrix(λ * I, size(m)))
                 coef *= λ
+                scale *= abs(λ)
                 continue
             end
             push!(blocks, x)
         end
         if coef ≠ 0
-            push!(normed, (coef, blocks, t))
+            push!(normed, (coef, scale, blocks, t))
         end
     end
-    factors, reps = representatives(Matrix[ x.m for (_, bs, _) in normed for x in bs ])
+    factors, reps = representatives(Matrix[ x.m for (_, _, bs, _) in normed for x in bs ])
     out = Term[]
     seen = Dict{Tuple{Vector{Block}, Vector{Int}, Vector{Int}}, Int}()
     r = 0
-    for (coef, bs, t) in normed
+    for (coef, scale, bs, t) in normed
         blocks = Block[]
         for x in bs
             r += 1
             coef *= factors[r]
+            scale *= abs(factors[r])
             push!(blocks, Block(x.site, reps[r], x.parity))
         end
         key = (blocks, t.kets, t.bras)
         j = get(seen, key, 0)
         if j == 0
-            push!(out, Term(coef, blocks, t.kets, t.bras))
+            push!(out, Term(coef, blocks, t.kets, t.bras, scale))
             seen[key] = length(out)
         else
-            out[j] = Term(out[j].coef + coef, blocks, t.kets, t.bras)
+            out[j] = Term(out[j].coef + coef, blocks, t.kets, t.bras, out[j].scale + scale)
         end
     end
-    return [ Term(isreal(t.coef) ? real(t.coef) : t.coef, t.blocks, t.kets, t.bras)
-             for t in out if t.coef ≠ 0 ]
+    return [ Term(isreal(t.coef) ? real(t.coef) : t.coef, t.blocks, t.kets, t.bras, t.scale)
+             for t in out if abs(t.coef) > rounding_tol * t.scale ]
 end
 
 """
@@ -311,14 +331,15 @@ end
 
 the terms with their coefficients multiplied by `c`
 """
-scaled(c::Number, ts::Vector{Term}) = [ Term(c * t.coef, t.blocks, t.kets, t.bras) for t in ts ]
+scaled(c::Number, ts::Vector{Term}) =
+    [ Term(c * t.coef, t.blocks, t.kets, t.bras, abs(c) * t.scale) for t in ts ]
 
 # the adjoint of a term of an operator, site by site, (AF)† = FA†, a sign for each odd block
 # under its string; a comment, not a docstring, which would put a method of no user in the
 # reference of the exported dag
 dag(t::Term) =
     Term(crossing_sign(t.kets, Int[], t.blocks) * conj(t.coef),
-         [ Block(x.site, collect(x.m'), x.parity) for x in t.blocks ], t.kets, t.bras)
+         [ Block(x.site, collect(x.m'), x.parity) for x in t.blocks ], t.kets, t.bras, t.scale)
 
 """
     identity_term()
@@ -341,7 +362,8 @@ function sided_term(t::Term, u::Term)
         return Block(something(x, y).site, kron(conj(b), a),
                      (isnothing(x) ? 0 : x.parity) + 2(isnothing(y) ? 0 : y.parity))
     end
-    return Term(t.coef * conj(u.coef), blocks, t.kets, u.kets)
+    return Term(t.coef * conj(u.coef), blocks, t.kets, u.kets,
+                product_scale(t.coef, t.scale, conj(u.coef), u.scale))
 end
 
 """
@@ -402,7 +424,7 @@ function laid_strings(::Type{R}, system::System, t::Term) where R
         s = string_matrix(R, f, g)
         bs[k] = haskey(bs, k) ? Block(k, bs[k].m * s, bs[k].parity) : Block(k, s, 0)
     end
-    return Term(t.coef, [ bs[k] for k in sort!(collect(keys(bs))) ], Int[], Int[])
+    return Term(t.coef, [ bs[k] for k in sort!(collect(keys(bs))) ], Int[], Int[], t.scale)
 end
 
 """
@@ -459,10 +481,12 @@ the terms of the operator of matrix `m` on site `i` of `system`, its part of eac
 and parity, see `grade_parts`, an odd part taking `F` on the fermionic sites before `i`: for
 `Mixed`, `m` is the matrix of a superoperator, whose part of parity `a` on the kets and `b` on
 the bras takes ``\\rho \\mapsto F^a \\rho F^b`` there. A block connecting several charges, as
-that of `Sx`, gives terms of definite charge, which a sum may cancel.
+that of `Sx`, gives terms of definite charge, which a sum may cancel, each part known to
+rounding relative to `m`, see `Term`.
 """
 one_site_terms(::Type{R}, system::System, i::Int, m::AbstractMatrix) where R =
-    [ Term(1., [ Block(i, x, p) ], isodd(p) ? prefix(i) : Int[], p ≥ 2 ? prefix(i) : Int[])
+    [ Term(1., [ Block(i, x, p) ], isodd(p) ? prefix(i) : Int[], p ≥ 2 ? prefix(i) : Int[],
+           max(1.0, norm(m) / norm(x)))
       for (p, x) in grade_parts(R, m, system[i]) ]
 
 """
@@ -524,7 +548,7 @@ function trace_dual(system::System, t::Term)
     blocks = [ Block(x.site, kraus_sum(x.m, [system[x.site]]), (x.parity & 1) ⊻ (x.parity >> 1))
                for x in t.blocks ]
     return Term(crossing_sign(t.bras, Int[], blocks) * t.coef, blocks, xor_strings(t.kets, t.bras),
-                Int[])
+                Int[], t.scale)
 end
 
 """
@@ -788,7 +812,9 @@ function flux_zero_terms(system::System, terms::Vector{Term})
             continue
         end
         for bs in cancelling_products(parts, [Block[]], (bss, b) -> [ [bs; b] for bs in bss ], vcat)
-            push!(kept, Term(t.coef, bs, t.kets, t.bras))
+            # each part known to rounding relative to the block it is a part of
+            ratio = prod(norm(b.m) / norm(x.m) for (b, x) in zip(t.blocks, bs); init = 1.0)
+            push!(kept, Term(t.coef, bs, t.kets, t.bras, t.scale * ratio))
         end
     end
     return reduced(kept)

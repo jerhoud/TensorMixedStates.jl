@@ -1495,8 +1495,9 @@ end
 end
 
 @testset "refusals of terms of the size of rounding" begin
-    # the form is decided exactly; when the terms out of it are 1e-12 of the largest coefficient or less, the
-    # refusal says they are likely rounding; a genuine interaction is refused without that hint
+    # the form is decided on the terms left once the remainders of rounding of sums are dropped; when the terms
+    # out of it are 1e-12 of the largest coefficient or less, the refusal says they are likely rounding; a
+    # genuine interaction is refused without that hint
     TS = TensorMixedStates
     fs = System(4, Fermion())
     U = exp(-0.4im * (dag(C) ⊗ C + dag(dag(C) ⊗ C)))(1, 2)
@@ -1504,7 +1505,12 @@ end
     gp = TS.GaussianState(State{Pure}(fs, "Occ"))
     gm = TS.GaussianState(State{Mixed}(fs, "FullyMixed"))
     @test_throws "size of rounding" evolve(-im * (U * hop * dag(U)), 0.1, gp; nsteps = 1)
-    @test_throws "size of rounding" evolve(Dissipator(U * C(1) * dag(U)), 0.1, gm; nsteps = 1)
+    # the terms out of the form that cancel in a sum, of the size of rounding next to those
+    # they sum, are dropped: U C(1) U† is linear in C, and evolves as on the dense backend
+    em = TS.ExactState(State{Mixed}(fs, "FullyMixed"))
+    d = Dissipator(U * C(1) * dag(U))
+    g, e = evolve(d, 0.1, gm; nsteps = 1), evolve(d, 0.1, em; nsteps = 1)
+    @test all(expect(g, N(i)) ≈ expect(e, N(i)) for i in 1:4)
     @test_throws "size of rounding" apply(C(1) + 1e-15 * C(1) * N(2), gm)
     err = try
         evolve(-im * (hop + 0.1 * N(1) * N(2)), 0.1, gp; nsteps = 1)

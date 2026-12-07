@@ -252,6 +252,20 @@ end
     end
 end
 
+@testset "Terms far smaller than the others are kept" begin
+    # on bf8a9abc, X(1) * Z(4) and Z(5) of 1e-15 beside terms of size 1 were dropped: the first
+    # measured against the channel it shares with X(1) * X(2), the second against the largest
+    # term; each is measured now against the scale of its own rounding
+    st = State{Pure}(System(6, Qubit()), "Up")
+    xy = sum(X(i) * X(i + 1) + Y(i) * Y(i + 1) for i in 1:5)
+    for δ in (1e-15, 1e-20)
+        m = mpo_matrix(PreMPO(st, xy + δ * Z(2) * Z(3) + δ * X(1) * Z(4) + δ * Z(5)))
+        for p in (Z(2) * Z(3), X(1) * Z(4), Z(5))
+            @test real(LA.tr(mpo_matrix(PreMPO(st, p)) * m)) / 2^6 ≈ δ
+        end
+    end
+end
+
 @testset "The algebra of PreMPOs" begin
     # the MPO of a product, built from those of its factors, stands for the product and has the
     # least channels, where developing it would give the product of the numbers of their terms,
