@@ -1,7 +1,7 @@
 name = "TensorMixedStates"
 uuid = "4ce20acf-6baa-4876-9668-f7596d62e73f"
-authors = ["Jérôme Houdayer <jerome.houdayer@polytechnique.org> and contributors"]
 version = "2.4.0"
+authors = ["Jérôme Houdayer <jerome.houdayer@polytechnique.org> and contributors"]
 
 [deps]
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
@@ -30,7 +30,7 @@ DataFramesExt = "DataFrames"
 DataFrames = "1"
 Dates = "1"
 FileWatching = "1"
-HDF5 = "0.17"
+HDF5 = "0.17, 0.18"
 ITensorMPS = "0.3.45 - 0.4"
 ITensors = "0.8 - 0.9"
 JSON = "0.21, 1"
